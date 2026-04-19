@@ -29,9 +29,41 @@ AI agents need to navigate and search large knowledge bases. Current options req
 
 - **Zero-learning-curve interface** — `ls`, `cat`, `grep` work exactly as expected
 - **Semantic search built in** — `search "query" /path` handles embedding + vector similarity
-- **Pluggable backends** — SQLite for local dev, Zilliz/Milvus for production
+- **Pluggable backends** — SQLite for local dev, Zilliz/Milvus for production, **Redis Stack for agent-scale hot path + FUSE mount**
 - **Pluggable embeddings** — OpenAI, Cohere, SiliconFlow, or any OpenAI-compatible API
 - **Single binary** — No runtime dependencies, pure Go
+
+## Agent mode: POSIX + Redis + Cortex
+
+VKFS can run as a real POSIX filesystem via FUSE, backed by Redis for sub-millisecond
+agent reads/writes, with async indexing into [Cortex](https://github.com/indentia/cortex) for
+deep semantic + graph queries. See [`deploy/k8s/README.md`](./deploy/k8s/README.md) for the
+scalable topology.
+
+```bash
+# 1. Start Redis Stack (hot store)
+docker run --rm -d -p 6379:6379 redis/redis-stack-server:latest
+
+# 2. Bootstrap empty VKFS tree
+make build
+./bin/vkfs-admin init --config config.yaml
+
+# 3. Start the FUSE mount (requires macFUSE or FUSE-T on macOS, fuse3 on Linux)
+make build-mount
+./bin/vkfs-mount --config config.yaml /mnt/vkfs &
+
+# 4. Start the async Cortex indexer
+./bin/vkfs-indexer --config config.yaml &
+
+# 5. Use it like any normal filesystem
+echo "hello" > /mnt/vkfs/a.md
+cat /mnt/vkfs/a.md
+grep -r hello /mnt/vkfs
+```
+
+Writes land in Redis immediately, are chunked and change-stream-published, and a few
+seconds later are available in Cortex for MCP queries like `search_codebase("hello")`
+from the agent.
 
 ## Architecture
 

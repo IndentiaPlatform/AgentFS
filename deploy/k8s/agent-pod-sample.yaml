@@ -1,0 +1,69 @@
+# Agent Pod with vkfs-mount sidecar.
+#
+# The mount container needs:
+#   - privileged (SYS_ADMIN) capability for /dev/fuse
+#   - access to the host's /dev/fuse device
+#   - bidirectional mount propagation so the agent container can see the mount
+#
+# The agent container and the mount container share the /mnt/vkfs directory via an emptyDir.
+apiVersion: v1
+kind: Pod
+metadata:
+  name: coding-agent-sample
+  namespace: vkfs
+spec:
+  restartPolicy: Never
+  volumes:
+    - name: vkfs-mount
+      emptyDir: {}
+    - name: config
+      configMap:
+        name: vkfs-config
+    - name: fuse
+      hostPath:
+        path: /dev/fuse
+        type: CharDevice
+  containers:
+    # --- Agent: runs Claude Code / Cursor / whatever tooling ---
+    - name: agent
+      image: quay.lvm.local/lvmit/coding-agent:latest
+      command: ["sleep", "infinity"]
+      volumeMounts:
+        - name: vkfs-mount
+          mountPath: /mnt/vkfs
+          mountPropagation: HostToContainer
+      resources:
+        requests:
+          cpu: "500m"
+          memory: "1Gi"
+        limits:
+          cpu: "4000m"
+          memory: "4Gi"
+
+    # --- Sidecar: FUSE mount backed by Redis ---
+    - name: vkfs-mount
+      image: quay.lvm.local/lvmit/vkfs:latest
+      command: ["/usr/local/bin/vkfs-mount", "--config", "/etc/vkfs/config.yaml", "/mnt/vkfs"]
+      securityContext:
+        privileged: true
+        capabilities:
+          add: ["SYS_ADMIN"]
+      volumeMounts:
+        - name: vkfs-mount
+          mountPath: /mnt/vkfs
+          mountPropagation: Bidirectional
+        - name: config
+          mountPath: /etc/vkfs
+        - name: fuse
+          mountPath: /dev/fuse
+      lifecycle:
+        preStop:
+          exec:
+            command: ["fusermount", "-u", "/mnt/vkfs"]
+      resources:
+        requests:
+          cpu: "100m"
+          memory: "128Mi"
+        limits:
+          cpu: "1000m"
+          memory: "512Mi"

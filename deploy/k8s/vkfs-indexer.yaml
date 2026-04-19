@@ -1,0 +1,71 @@
+# vkfs-indexer — consumes the Redis change-stream and pushes writes to Cortex.
+# Horizontally scalable via consumer-group fan-out.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: vkfs-config
+  namespace: vkfs
+data:
+  config.yaml: |
+    vectorstore:
+      backend: redis
+      redis:
+        addr: "redis.vkfs.svc:6379"
+    embedding:
+      provider: ollama
+      ollama:
+        base_url: "http://ollama.vkfs.svc:11434"
+        model: "nomic-embed-text"
+        dimension: 768
+    indexer:
+      cortex_url: "http://cortex.cortex.svc:7337"
+      cortex_api_key: "${CORTEX_API_KEY}"
+      space_id: "vkfs-agents"
+      debounce_ms: 2000
+---
+apiVersion: v1
+kind: Secret
+metadata:
+  name: vkfs-indexer-secrets
+  namespace: vkfs
+type: Opaque
+stringData:
+  # Populate from your secrets manager (BWS): bws secret get <id>
+  CORTEX_API_KEY: "REPLACE_ME"
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: vkfs-indexer
+  namespace: vkfs
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app: vkfs-indexer
+  template:
+    metadata:
+      labels:
+        app: vkfs-indexer
+    spec:
+      containers:
+        - name: indexer
+          image: quay.lvm.local/lvmit/vkfs:latest
+          command: ["/usr/local/bin/vkfs-indexer", "--config", "/etc/vkfs/config.yaml"]
+          envFrom:
+            - secretRef:
+                name: vkfs-indexer-secrets
+          volumeMounts:
+            - name: config
+              mountPath: /etc/vkfs
+          resources:
+            requests:
+              cpu: "100m"
+              memory: "128Mi"
+            limits:
+              cpu: "1000m"
+              memory: "512Mi"
+      volumes:
+        - name: config
+          configMap:
+            name: vkfs-config

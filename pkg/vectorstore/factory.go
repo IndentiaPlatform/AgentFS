@@ -49,6 +49,17 @@ func NewFromConfig(cfg *config.Config, dimension int) (vfs.VectorStore, error) {
 			return nil, fmt.Errorf("failed to create SQLite adapter: %w", err)
 		}
 		return adapter, nil
+	case "redis":
+		adapter, err := NewRedisAdapter(RedisConfig{
+			Addr:      cfg.VectorStore.Redis.Addr,
+			Password:  cfg.VectorStore.Redis.Password,
+			DB:        cfg.VectorStore.Redis.DB,
+			Dimension: dimension,
+		})
+		if err != nil {
+			return nil, fmt.Errorf("failed to create Redis adapter: %w", err)
+		}
+		return adapter, nil
 	default:
 		return nil, fmt.Errorf("unsupported vectorstore backend: %s", cfg.VectorStore.Backend)
 	}

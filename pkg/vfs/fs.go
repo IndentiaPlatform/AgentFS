@@ -75,6 +75,10 @@ type VirtualFS struct {
 	nodeIndex     map[string]VirtualNode // path -> node
 }
 
+// VectorStore exposes the backing store. Used by the FUSE layer to access
+// MutableStore capabilities on the same backend when available.
+func (fs *VirtualFS) VectorStore() VectorStore { return fs.vectorStore }
+
 // NewVirtualFS creates a new VirtualFS instance
 func NewVirtualFS(store VectorStore, extStore ExternalStore, embedder EmbeddingProvider) *VirtualFS {
 	return &VirtualFS{

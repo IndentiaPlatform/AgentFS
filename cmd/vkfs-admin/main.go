@@ -7,11 +7,14 @@ import (
 	"time"
 
 	"github.com/spf13/cobra"
+
 	"github.com/ZeroZ-lab/vkfs/internal/config"
 	"github.com/ZeroZ-lab/vkfs/pkg/embedding"
 	"github.com/ZeroZ-lab/vkfs/pkg/vectorstore"
 	"github.com/ZeroZ-lab/vkfs/pkg/vfs"
 )
+
+var configPath string
 
 var rootCmd = &cobra.Command{
 	Use:   "vkfs-admin",
@@ -23,9 +26,9 @@ var initCmd = &cobra.Command{
 	Use:   "init",
 	Short: "Initialize VKFS - create empty PathTree with root node",
 	Long: `Initialize the VKFS knowledge base by creating an empty PathTree
-	with a root node in the vector database. Run this once before using vkfs commands.`,
+with a root node in the vector database. Run this once before using vkfs commands.`,
 	RunE: func(cmd *cobra.Command, args []string) error {
-		cfg, err := config.LoadDefault()
+		cfg, err := loadConfig()
 		if err != nil {
 			return fmt.Errorf("failed to load config: %w", err)
 		}
@@ -66,7 +69,7 @@ var initCmd = &cobra.Command{
 
 		fmt.Println("VKFS initialized successfully")
 		fmt.Printf("  Backend: %s\n", cfg.VectorStore.Backend)
-		fmt.Printf("  Collection: %s\n", cfg.VectorStore.Zilliz.Collection)
+		fmt.Printf("  Target: %s\n", backendTarget(cfg))
 		fmt.Printf("  Embedding: %s\n", tree.Metadata["embedding_model"])
 		fmt.Println("\nYou can now use vkfs commands:")
 		fmt.Println("  vkfs ls /")
@@ -74,6 +77,30 @@ var initCmd = &cobra.Command{
 
 		return nil
 	},
+}
+
+func loadConfig() (*config.Config, error) {
+	if configPath != "" {
+		return config.Load(configPath)
+	}
+	return config.LoadDefault()
+}
+
+func backendTarget(cfg *config.Config) string {
+	switch cfg.VectorStore.Backend {
+	case "zilliz":
+		return cfg.VectorStore.Zilliz.Collection
+	case "milvus":
+		return cfg.VectorStore.Milvus.Collection
+	case "qdrant":
+		return cfg.VectorStore.Qdrant.Collection
+	case "sqlite":
+		return cfg.VectorStore.SQLite.Path
+	case "redis":
+		return cfg.VectorStore.Redis.Addr
+	default:
+		return "unknown"
+	}
 }
 
 func getEmbeddingModel(cfg *config.Config) string {
@@ -84,12 +111,15 @@ func getEmbeddingModel(cfg *config.Config) string {
 		return cfg.Embedding.Cohere.Model
 	case "siliconflow":
 		return cfg.Embedding.SiliconFlow.Model
+	case "ollama":
+		return cfg.Embedding.Ollama.Model
 	default:
 		return "unknown"
 	}
 }
 
 func init() {
+	rootCmd.PersistentFlags().StringVar(&configPath, "config", "", "path to config.yaml (defaults to $VKFS_CONFIG or ~/.vkfs/config.yaml)")
 	rootCmd.AddCommand(initCmd)
 }
 

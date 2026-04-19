@@ -30,6 +30,11 @@ type Config struct {
 			SQLite struct {
 				Path string `yaml:"path"`
 			} `yaml:"sqlite"`
+			Redis struct {
+				Addr     string `yaml:"addr"`     // e.g. "localhost:6379"
+				Password string `yaml:"password"` // optional
+				DB       int    `yaml:"db"`       // logical DB
+			} `yaml:"redis"`
 		} `yaml:"vectorstore"`
 
 	Embedding struct {
@@ -70,6 +75,18 @@ type Config struct {
 		Enabled   bool `yaml:"enabled"`
 		MaxSizeMB int  `yaml:"max_size_mb"`
 	} `yaml:"cache"`
+
+	FUSE struct {
+		Mountpoint string `yaml:"mountpoint"`
+		AllowOther bool   `yaml:"allow_other"`
+	} `yaml:"fuse"`
+
+	Indexer struct {
+		CortexURL    string `yaml:"cortex_url"`
+		CortexAPIKey string `yaml:"cortex_api_key"`
+		SpaceID      string `yaml:"space_id"`
+		DebounceMS   int    `yaml:"debounce_ms"`
+	} `yaml:"indexer"`
 }
 
 // Load loads configuration from file path
@@ -123,8 +140,11 @@ func LoadDefault() (*Config, error) {
 // Validate checks configuration validity
 func (c *Config) Validate() error {
 	// Validate vectorstore backend
-	if c.VectorStore.Backend != "zilliz" && c.VectorStore.Backend != "milvus" && c.VectorStore.Backend != "qdrant" && c.VectorStore.Backend != "sqlite" {
-		return fmt.Errorf("unsupported vectorstore backend: %s (must be 'zilliz', 'milvus', 'qdrant', or 'sqlite')", c.VectorStore.Backend)
+	switch c.VectorStore.Backend {
+	case "zilliz", "milvus", "qdrant", "sqlite", "redis":
+		// ok
+	default:
+		return fmt.Errorf("unsupported vectorstore backend: %s (must be 'zilliz', 'milvus', 'qdrant', 'sqlite', or 'redis')", c.VectorStore.Backend)
 	}
 
 	// Validate backend-specific config
@@ -162,6 +182,12 @@ func (c *Config) Validate() error {
 	}
 
 	// SQLite: path defaults to ~/.vkfs/vkfs.db, no required fields
+
+	if c.VectorStore.Backend == "redis" {
+		if c.VectorStore.Redis.Addr == "" {
+			return fmt.Errorf("redis.addr is required (e.g. 'localhost:6379')")
+		}
+	}
 
 	// Validate embedding provider
 	if c.Embedding.Provider != "openai" && c.Embedding.Provider != "cohere" && c.Embedding.Provider != "siliconflow" && c.Embedding.Provider != "ollama" {
@@ -227,6 +253,14 @@ func interpolateEnvVars(cfg *Config) {
 	cfg.VectorStore.Qdrant.Collection = expandEnv(cfg.VectorStore.Qdrant.Collection)
 
 	cfg.VectorStore.SQLite.Path = expandEnv(cfg.VectorStore.SQLite.Path)
+
+	cfg.VectorStore.Redis.Addr = expandEnv(cfg.VectorStore.Redis.Addr)
+	cfg.VectorStore.Redis.Password = expandEnv(cfg.VectorStore.Redis.Password)
+
+	cfg.FUSE.Mountpoint = expandEnv(cfg.FUSE.Mountpoint)
+	cfg.Indexer.CortexURL = expandEnv(cfg.Indexer.CortexURL)
+	cfg.Indexer.CortexAPIKey = expandEnv(cfg.Indexer.CortexAPIKey)
+	cfg.Indexer.SpaceID = expandEnv(cfg.Indexer.SpaceID)
 
 	// Embedding
 	cfg.Embedding.OpenAI.APIKey = expandEnv(cfg.Embedding.OpenAI.APIKey)

@@ -37,3 +37,6 @@ SPEC.md
 
 articles/*
 articles/*
+
+# Cortex local settings (personal overrides)
+.cortex/settings.local.json
