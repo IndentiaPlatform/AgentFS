@@ -169,13 +169,19 @@ func (j *Janitor) tick(ctx context.Context) {
 func (j *Janitor) maybeGC(ctx context.Context, r RepoConfig) error {
 	gcKey := "agentfs:janitor:gc:" + r.Path
 
-	// SetNX claims the slot for GCInterval. If another replica already ran gc
+	// SET NX claims the slot for GCInterval. If another replica already ran gc
 	// recently, the key still exists and we skip.
-	ok, err := j.cfg.Redis.SetNX(ctx, gcKey, j.cfg.Instance+":"+time.Now().UTC().Format(time.RFC3339), j.cfg.GCInterval).Result()
-	if err != nil {
-		return fmt.Errorf("setnx gc key: %w", err)
+	status, err := j.cfg.Redis.SetArgs(ctx, gcKey, j.cfg.Instance+":"+time.Now().UTC().Format(time.RFC3339), redis.SetArgs{
+		Mode: "NX",
+		TTL:  j.cfg.GCInterval,
+	}).Result()
+	if err == redis.Nil {
+		return nil
 	}
-	if !ok {
+	if err != nil {
+		return fmt.Errorf("set gc key nx: %w", err)
+	}
+	if status != "OK" {
 		return nil // recently gc'd by someone (us or another replica)
 	}
 
@@ -207,11 +213,17 @@ func gcMode(aggressive bool) string {
 // acquireLock attempts to become the leader via SET NX EX.
 func (j *Janitor) acquireLock(ctx context.Context) (bool, error) {
 	token := newToken()
-	ok, err := j.cfg.Redis.SetNX(ctx, j.cfg.LockKey, token, j.cfg.LeaseTTL).Result()
+	status, err := j.cfg.Redis.SetArgs(ctx, j.cfg.LockKey, token, redis.SetArgs{
+		Mode: "NX",
+		TTL:  j.cfg.LeaseTTL,
+	}).Result()
+	if err == redis.Nil {
+		return false, nil
+	}
 	if err != nil {
 		return false, err
 	}
-	if !ok {
+	if status != "OK" {
 		return false, nil
 	}
 	j.mu.Lock()

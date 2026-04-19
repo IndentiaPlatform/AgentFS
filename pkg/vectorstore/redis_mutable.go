@@ -141,11 +141,17 @@ func (a *RedisAdapter) AcquireLock(ctx context.Context, key string, ttl time.Dur
 	if ttl <= 0 {
 		ttl = 30 * time.Second
 	}
-	ok, err := a.rc.SetNX(ctx, a.keyLock+key, token, ttl).Result()
-	if err != nil {
-		return "", false, fmt.Errorf("SETNX lock: %w", err)
+	status, err := a.rc.SetArgs(ctx, a.keyLock+key, token, redis.SetArgs{
+		Mode: "NX",
+		TTL:  ttl,
+	}).Result()
+	if err == redis.Nil {
+		return "", false, nil
 	}
-	if !ok {
+	if err != nil {
+		return "", false, fmt.Errorf("set lock nx: %w", err)
+	}
+	if status != "OK" {
 		return "", false, nil
 	}
 	return token, true, nil

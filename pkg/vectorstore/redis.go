@@ -328,7 +328,7 @@ func (a *RedisAdapter) readLegacyTree(ctx context.Context) (vfs.PathTree, error)
 	if err != nil {
 		return vfs.PathTree{}, fmt.Errorf("gzip reader: %w", err)
 	}
-	defer gz.Close()
+	defer func() { _ = gz.Close() }()
 	raw, err := io.ReadAll(gz)
 	if err != nil {
 		return vfs.PathTree{}, fmt.Errorf("gunzip PathTree: %w", err)

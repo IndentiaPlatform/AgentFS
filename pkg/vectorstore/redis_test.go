@@ -22,7 +22,7 @@ func newMiniRedisAdapter(t *testing.T) (*RedisAdapter, *miniredis.Miniredis) {
 		Timeout:        2 * time.Second,
 	})
 	require.NoError(t, err)
-	t.Cleanup(func() { a.Close() })
+	t.Cleanup(func() { _ = a.Close() })
 	return a, mr
 }
 

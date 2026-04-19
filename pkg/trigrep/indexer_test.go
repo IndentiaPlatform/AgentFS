@@ -34,7 +34,7 @@ func writeFakeTrigrep(t *testing.T) string {
 func TestIndexer_ColdStartMaterialisesAndBuilds(t *testing.T) {
 	mr := miniredis.RunT(t)
 	rc := redis.NewClient(&redis.Options{Addr: mr.Addr()})
-	defer rc.Close()
+	defer func() { _ = rc.Close() }()
 
 	// Seed a tiny Redis-backed VFS via direct keys.
 	ctx := context.Background()
@@ -65,7 +65,7 @@ func TestIndexer_ColdStartMaterialisesAndBuilds(t *testing.T) {
 func TestIndexer_ProcessChangeEvents(t *testing.T) {
 	mr := miniredis.RunT(t)
 	rc := redis.NewClient(&redis.Options{Addr: mr.Addr()})
-	defer rc.Close()
+	defer func() { _ = rc.Close() }()
 
 	ctx := context.Background()
 	rc.HSet(ctx, "agentfs:file:/foo.md", map[string]interface{}{
@@ -110,7 +110,7 @@ func TestIndexer_ProcessChangeEvents(t *testing.T) {
 func TestIndexer_StreamLoopAcksEvents(t *testing.T) {
 	mr := miniredis.RunT(t)
 	rc := redis.NewClient(&redis.Options{Addr: mr.Addr()})
-	defer rc.Close()
+	defer func() { _ = rc.Close() }()
 
 	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
 	defer cancel()
@@ -141,7 +141,7 @@ func TestIndexer_StreamLoopAcksEvents(t *testing.T) {
 	}).Result()
 	require.NoError(t, err)
 
-	go idx.Run(ctx)
+	go func() { _ = idx.Run(ctx) }()
 
 	assert.Eventually(t, func() bool {
 		_, err := os.Stat(filepath.Join(src, "a.md"))
@@ -159,7 +159,7 @@ func TestIndexer_ValidatesConfig(t *testing.T) {
 
 	mr := miniredis.RunT(t)
 	rc := redis.NewClient(&redis.Options{Addr: mr.Addr()})
-	defer rc.Close()
+	defer func() { _ = rc.Close() }()
 
 	_, err = New(IndexerConfig{Redis: rc})
 	assert.Error(t, err)

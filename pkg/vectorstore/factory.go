@@ -39,7 +39,7 @@ func NewFromConfig(cfg *config.Config, dimension int) (vfs.VectorStore, error) {
 		}
 		return adapter, nil
 	case "qdrant":
-		return nil, fmt.Errorf("Qdrant adapter not implemented yet")
+		return nil, fmt.Errorf("qdrant adapter not implemented yet")
 	case "sqlite":
 		adapter, err := NewSQLiteAdapter(SQLiteConfig{
 			Path:      cfg.VectorStore.SQLite.Path,

@@ -24,7 +24,7 @@ func newTestStack(t *testing.T) (*vectorstore.RedisAdapter, *redis.Client) {
 	t.Helper()
 	mr := miniredis.RunT(t)
 	rc := redis.NewClient(&redis.Options{Addr: mr.Addr()})
-	t.Cleanup(func() { rc.Close() })
+	t.Cleanup(func() { _ = rc.Close() })
 
 	store, err := vectorstore.NewRedisAdapter(vectorstore.RedisConfig{
 		Addr:           mr.Addr(),
@@ -33,7 +33,7 @@ func newTestStack(t *testing.T) (*vectorstore.RedisAdapter, *redis.Client) {
 		Timeout:        2 * time.Second,
 	})
 	require.NoError(t, err)
-	t.Cleanup(func() { store.Close() })
+	t.Cleanup(func() { _ = store.Close() })
 	return store, rc
 }
 
@@ -61,7 +61,9 @@ func newCortexMock(t *testing.T) *cortexMock {
 		m.received = append(m.received, p)
 		m.mu.Unlock()
 		w.WriteHeader(m.status)
-		w.Write([]byte(`{"ok":true}`))
+		if _, err := w.Write([]byte(`{"ok":true}`)); err != nil {
+			t.Fatalf("failed to write response: %v", err)
+		}
 	}))
 	t.Cleanup(m.server.Close)
 	return m
@@ -90,7 +92,7 @@ func TestIndexer_DebouncesRapidWrites(t *testing.T) {
 
 	ctx, cancel := context.WithCancel(context.Background())
 	t.Cleanup(cancel)
-	go ix.Run(ctx)
+	go func() { _ = ix.Run(ctx) }()
 
 	// Write "/foo.md" three times in quick succession.
 	putCtx := context.Background()
@@ -149,7 +151,7 @@ func TestIndexer_ReassemblesChunks(t *testing.T) {
 
 	runCtx, cancel := context.WithCancel(context.Background())
 	t.Cleanup(cancel)
-	go ix.Run(runCtx)
+	go func() { _ = ix.Run(runCtx) }()
 
 	assert.Eventually(t, func() bool { return len(mock.calls()) >= 1 }, 3*time.Second, 50*time.Millisecond)
 
@@ -176,7 +178,7 @@ func TestIndexer_EmptyFileSkipped(t *testing.T) {
 
 	runCtx, cancel := context.WithCancel(context.Background())
 	t.Cleanup(cancel)
-	go ix.Run(runCtx)
+	go func() { _ = ix.Run(runCtx) }()
 
 	time.Sleep(500 * time.Millisecond)
 	assert.Empty(t, mock.calls(), "empty files should not be pushed")
@@ -200,7 +202,7 @@ func TestIndexer_DeleteEventsAreAcknowledged(t *testing.T) {
 
 	runCtx, cancel := context.WithCancel(context.Background())
 	t.Cleanup(cancel)
-	go ix.Run(runCtx)
+	go func() { _ = ix.Run(runCtx) }()
 
 	// Delete currently doesn't push — verify the event is XACK'd (pending length == 0).
 	assert.Eventually(t, func() bool {

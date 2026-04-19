@@ -260,7 +260,7 @@ func (ix *Indexer) push(ctx context.Context, pc *pendingChange) error {
 	if err != nil {
 		return err
 	}
-	defer resp.Body.Close()
+	defer func() { _ = resp.Body.Close() }()
 	if resp.StatusCode >= 500 {
 		return fmt.Errorf("cortex 5xx: %s", resp.Status)
 	}

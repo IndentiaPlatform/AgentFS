@@ -53,7 +53,7 @@ func main() {
 	if err != nil {
 		log.Fatalf("redis: %v", err)
 	}
-	defer store.Close()
+	defer func() { _ = store.Close() }()
 
 	srcDir := cfg.Trigrep.SourceDir
 	if srcDir == "" && cfg.FUSE.CacheDir != "" {

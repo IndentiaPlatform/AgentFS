@@ -388,17 +388,17 @@ func runNarrowed(pattern string, passthru, mirrorFiles []string, mirror, mountRo
 		for sc.Scan() {
 			line := sc.Bytes()
 			if bytes.HasPrefix(line, []byte(mir)) {
-				os.Stdout.Write([]byte(mnt))
-				os.Stdout.Write(line[len(mir):])
+				_, _ = os.Stdout.Write([]byte(mnt))
+				_, _ = os.Stdout.Write(line[len(mir):])
 			} else {
-				os.Stdout.Write(line)
+				_, _ = os.Stdout.Write(line)
 			}
-			os.Stdout.Write([]byte{'\n'})
+			_, _ = os.Stdout.Write([]byte{'\n'})
 		}
 	}()
 
 	err := cmd.Run()
-	pw.Close()
+	_ = pw.Close()
 	<-done
 	if err != nil {
 		if ee, ok := err.(*exec.ExitError); ok {
@@ -501,7 +501,7 @@ func main() {
 						os.Exit(1)
 					}
 					for _, rel := range hits {
-						fmt.Fprintln(os.Stdout, filepath.Join(r.root, rel))
+						_, _ = fmt.Fprintln(os.Stdout, filepath.Join(r.root, rel))
 					}
 					os.Exit(0)
 				}
@@ -512,7 +512,7 @@ func main() {
 		// Fallback: shell out to trigrep CLI, then (if needed) real grep.
 		files, err := trigrepFiles(binary, r.mirror, args.pattern, args)
 		if err != nil {
-			io.WriteString(os.Stderr, "agentfs-grep: falling back to plain grep: "+err.Error()+"\n")
+			_, _ = io.WriteString(os.Stderr, "agentfs-grep: falling back to plain grep: "+err.Error()+"\n")
 			execReal(os.Args[1:])
 			return
 		}
@@ -526,7 +526,7 @@ func main() {
 						f = rel
 					}
 				}
-				fmt.Fprintln(os.Stdout, filepath.Join(r.root, f))
+				_, _ = fmt.Fprintln(os.Stdout, filepath.Join(r.root, f))
 			}
 			os.Exit(0)
 		}
@@ -537,7 +537,7 @@ func main() {
 	for _, r := range routed {
 		files, err := trigrepFiles(binary, r.mirror, args.pattern, args)
 		if err != nil {
-			io.WriteString(os.Stderr, "agentfs-grep: falling back to plain grep: "+err.Error()+"\n")
+			_, _ = io.WriteString(os.Stderr, "agentfs-grep: falling back to plain grep: "+err.Error()+"\n")
 			execReal(os.Args[1:])
 			return
 		}

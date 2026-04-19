@@ -8,7 +8,6 @@ import (
 	"os"
 	"path/filepath"
 	"sort"
-	"strings"
 )
 
 // Reader is a pure-Go client for the on-disk index that trigrep writes to
@@ -38,7 +37,6 @@ type Reader struct {
 	lookup   []lookupEntry
 	postings []byte
 	files    map[uint32]string
-	filePath string // so the handler can rewrite relative → absolute
 }
 
 type lookupEntry struct {
@@ -204,28 +202,6 @@ func min(a, b int) int {
 	return b
 }
 
-// intersect returns the sorted intersection of two u32 slices.
-// Inputs are not required to be sorted; we sort in place for correctness.
-func intersect(a, b []uint32) []uint32 {
-	sort.Slice(a, func(i, j int) bool { return a[i] < a[j] })
-	sort.Slice(b, func(i, j int) bool { return b[i] < b[j] })
-	out := make([]uint32, 0, len(a))
-	i, j := 0, 0
-	for i < len(a) && j < len(b) {
-		switch {
-		case a[i] == b[j]:
-			out = append(out, a[i])
-			i++
-			j++
-		case a[i] < b[j]:
-			i++
-		default:
-			j++
-		}
-	}
-	return out
-}
-
 // FilesContaining checks the candidate set from FilesWithLiteral against the
 // real on-disk content (fast ext4 scan) for exact substring matches. Kept as
 // a helper so callers that need strict semantics can verify without spawning
@@ -252,12 +228,6 @@ func (r *Reader) FilesContaining(root, lit string) ([]string, error) {
 	}
 	sort.Strings(hits)
 	return hits, nil
-}
-
-// Normalise path separators for cross-platform correctness when callers
-// pass a Windows-style path on a Linux host (rare, but defensive).
-func normSlashes(s string) string {
-	return strings.ReplaceAll(s, "\\", "/")
 }
 
 // TrigramHashFor is a debug-only export of the internal hasher.

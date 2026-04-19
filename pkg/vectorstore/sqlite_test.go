@@ -22,7 +22,7 @@ func newTestSQLiteAdapter(t *testing.T) *SQLiteAdapter {
 		Dimension: 4,
 	})
 	require.NoError(t, err)
-	t.Cleanup(func() { adapter.Close() })
+	t.Cleanup(func() { _ = adapter.Close() })
 	return adapter
 }
 
@@ -277,7 +277,7 @@ func TestNewSQLiteAdapter_DefaultPath(t *testing.T) {
 	// Test with explicit path (not ~)
 	adapter, err := NewSQLiteAdapter(SQLiteConfig{Path: dbPath, Dimension: 4})
 	require.NoError(t, err)
-	adapter.Close()
+	require.NoError(t, adapter.Close())
 
 	// Verify file exists
 	_, err = os.Stat(dbPath)
@@ -290,7 +290,7 @@ func TestNewSQLiteAdapter_CreatesParentDir(t *testing.T) {
 
 	adapter, err := NewSQLiteAdapter(SQLiteConfig{Path: dbPath, Dimension: 4})
 	require.NoError(t, err)
-	adapter.Close()
+	require.NoError(t, adapter.Close())
 
 	_, err = os.Stat(dbPath)
 	assert.NoError(t, err)

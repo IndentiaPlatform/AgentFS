@@ -61,7 +61,7 @@ func (b *Benchmark) Run(ctx context.Context) (*Report, error) {
 	if err != nil {
 		return nil, fmt.Errorf("create temp dir: %w", err)
 	}
-	defer os.RemoveAll(tmpDir)
+	defer func() { _ = os.RemoveAll(tmpDir) }()
 
 	// Write corpus documents as individual files
 	corpusDir := filepath.Join(tmpDir, "corpus")
@@ -102,7 +102,7 @@ func (b *Benchmark) Run(ctx context.Context) (*Report, error) {
 	// Close store on exit
 	defer func() {
 		if closer, ok := store.(interface{ Close() error }); ok {
-			closer.Close()
+			_ = closer.Close()
 		}
 	}()
 

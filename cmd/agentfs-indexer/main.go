@@ -42,7 +42,7 @@ func main() {
 		Password: cfg.VectorStore.Redis.Password,
 		DB:       cfg.VectorStore.Redis.DB,
 	})
-	defer rc.Close()
+	defer func() { _ = rc.Close() }()
 
 	debounce := time.Duration(cfg.Indexer.DebounceMS) * time.Millisecond
 	if debounce <= 0 {

@@ -72,10 +72,10 @@ type Report struct {
 
 // PrintSummary writes a human-readable summary to w.
 func (r *Report) PrintSummary(w io.Writer) {
-	fmt.Fprintf(w, "=== AgentFS Recall Benchmark Report ===\n")
-	fmt.Fprintf(w, "Timestamp: %s\n", r.Timestamp.Format(time.RFC3339))
-	fmt.Fprintf(w, "Dataset:   %s (%d docs)\n", r.Dataset, r.NumDocs)
-	fmt.Fprintf(w, "Top-K:     %v\n\n", r.TopK)
+	_, _ = fmt.Fprintf(w, "=== AgentFS Recall Benchmark Report ===\n")
+	_, _ = fmt.Fprintf(w, "Timestamp: %s\n", r.Timestamp.Format(time.RFC3339))
+	_, _ = fmt.Fprintf(w, "Dataset:   %s (%d docs)\n", r.Dataset, r.NumDocs)
+	_, _ = fmt.Fprintf(w, "Top-K:     %v\n\n", r.TopK)
 
 	if r.Semantic != nil {
 		printSearchReport(w, "Semantic Search", r.Semantic, r.TopK)
@@ -86,21 +86,21 @@ func (r *Report) PrintSummary(w io.Writer) {
 }
 
 func printSearchReport(w io.Writer, name string, sr *SearchReport, topKs []int) {
-	fmt.Fprintf(w, "--- %s (%d queries) ---\n", name, sr.NumQueries)
+	_, _ = fmt.Fprintf(w, "--- %s (%d queries) ---\n", name, sr.NumQueries)
 	for _, k := range topKs {
 		key := fmt.Sprintf("recall@%d", k)
-		fmt.Fprintf(w, "  Recall@%-3d: %.3f\n", k, sr.Aggregated[key])
+		_, _ = fmt.Fprintf(w, "  Recall@%-3d: %.3f\n", k, sr.Aggregated[key])
 	}
 	for _, k := range topKs {
 		key := fmt.Sprintf("precision@%d", k)
-		fmt.Fprintf(w, "  Precision@%-2d: %.3f\n", k, sr.Aggregated[key])
+		_, _ = fmt.Fprintf(w, "  Precision@%-2d: %.3f\n", k, sr.Aggregated[key])
 	}
-	fmt.Fprintf(w, "  MRR:     %.3f\n", sr.Aggregated["mrr"])
+	_, _ = fmt.Fprintf(w, "  MRR:     %.3f\n", sr.Aggregated["mrr"])
 	for _, k := range topKs {
 		key := fmt.Sprintf("ndcg@%d", k)
-		fmt.Fprintf(w, "  NDCG@%-3d: %.3f\n", k, sr.Aggregated[key])
+		_, _ = fmt.Fprintf(w, "  NDCG@%-3d: %.3f\n", k, sr.Aggregated[key])
 	}
-	fmt.Fprintln(w)
+	_, _ = fmt.Fprintln(w)
 }
 
 // WriteJSON saves the full report as JSON to the given path.

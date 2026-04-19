@@ -259,8 +259,8 @@ func TestCatChunkIntegrity(t *testing.T) {
 		if err == nil {
 			t.Error("Cat() expected error for missing chunk, got nil")
 		}
-		if err.Error() != "Chunk 2 missing" {
-			t.Errorf("Cat() error = %q, want 'Chunk 2 missing'", err.Error())
+		if err.Error() != "chunk 2 missing" {
+			t.Errorf("Cat() error = %q, want 'chunk 2 missing'", err.Error())
 		}
 	})
 }

@@ -33,7 +33,7 @@ func TestValidateChunkIntegrity(t *testing.T) {
 				{ChunkIndex: 3, Text: "d"},
 			},
 			wantErr: true,
-			errMsg:  "Chunk 2 missing",
+			errMsg:  "chunk 2 missing",
 		},
 		{
 			name: "duplicate chunk index",
@@ -43,7 +43,7 @@ func TestValidateChunkIntegrity(t *testing.T) {
 				{ChunkIndex: 1, Text: "b-duplicate"},
 			},
 			wantErr: true,
-			errMsg:  "Duplicate chunk index 1",
+			errMsg:  "duplicate chunk index 1",
 		},
 		{
 			name: "chunks not starting from 0",
@@ -52,7 +52,7 @@ func TestValidateChunkIntegrity(t *testing.T) {
 				{ChunkIndex: 6, Text: "b"},
 			},
 			wantErr: true,
-			errMsg:  "Chunk 0 missing",
+			errMsg:  "chunk 0 missing",
 		},
 		{
 			name: "single chunk at index 0",

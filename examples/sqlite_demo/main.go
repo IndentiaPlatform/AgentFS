@@ -61,7 +61,7 @@ func main() {
 	if err != nil {
 		fatal("create temp dir", err)
 	}
-	defer os.RemoveAll(tmpDir)
+	defer func() { _ = os.RemoveAll(tmpDir) }()
 
 	dbPath := filepath.Join(tmpDir, "agentfs.db")
 	fmt.Printf("=== AgentFS SQLite Demo ===\n")
@@ -77,7 +77,7 @@ func main() {
 	if err != nil {
 		fatal("create SQLite adapter", err)
 	}
-	defer store.Close()
+	defer func() { _ = store.Close() }()
 
 	embedder := &mockEmbedder{dim: dimension}
 
@@ -230,7 +230,7 @@ func main() {
 	if err != nil {
 		fatal("reopen SQLite", err)
 	}
-	defer store2.Close()
+	defer func() { _ = store2.Close() }()
 
 	fs2 := vfs.NewVirtualFS(store2, nil, embedder)
 	if err := fs2.Init(ctx); err != nil {

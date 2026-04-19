@@ -82,8 +82,14 @@ embedding:
 }
 
 func TestLoad_Ollama_WithAPIKey(t *testing.T) {
-	os.Setenv("TEST_OLLAMA_KEY", "secret123")
-	defer os.Unsetenv("TEST_OLLAMA_KEY")
+	if err := os.Setenv("TEST_OLLAMA_KEY", "secret123"); err != nil {
+		t.Fatalf("Setenv failed: %v", err)
+	}
+	t.Cleanup(func() {
+		if err := os.Unsetenv("TEST_OLLAMA_KEY"); err != nil {
+			t.Fatalf("Unsetenv failed: %v", err)
+		}
+	})
 
 	path := writeTestConfig(t, `
 vectorstore:
@@ -107,8 +113,14 @@ embedding:
 }
 
 func TestLoad_Ollama_EnvInterpolation(t *testing.T) {
-	os.Setenv("TEST_OLLAMA_MODEL", "my-custom-model")
-	defer os.Unsetenv("TEST_OLLAMA_MODEL")
+	if err := os.Setenv("TEST_OLLAMA_MODEL", "my-custom-model"); err != nil {
+		t.Fatalf("Setenv failed: %v", err)
+	}
+	t.Cleanup(func() {
+		if err := os.Unsetenv("TEST_OLLAMA_MODEL"); err != nil {
+			t.Fatalf("Unsetenv failed: %v", err)
+		}
+	})
 
 	path := writeTestConfig(t, `
 vectorstore:

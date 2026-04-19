@@ -23,7 +23,7 @@ func newTestFS(t *testing.T) *vfs.VirtualFS {
 		Timeout:        2 * time.Second,
 	})
 	require.NoError(t, err)
-	t.Cleanup(func() { store.Close() })
+	t.Cleanup(func() { _ = store.Close() })
 
 	// Bootstrap an empty PathTree.
 	require.NoError(t, store.UpsertPathTree(context.Background(), vfs.PathTree{

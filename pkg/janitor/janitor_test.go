@@ -14,7 +14,7 @@ import (
 func TestLeaderElection_OnlyOneActs(t *testing.T) {
 	mr := miniredis.RunT(t)
 	rc := redis.NewClient(&redis.Options{Addr: mr.Addr()})
-	defer rc.Close()
+	defer func() { _ = rc.Close() }()
 
 	// Two janitor instances contending for the same lock.
 	j1, err := New(Config{
@@ -48,7 +48,7 @@ func TestLeaderElection_OnlyOneActs(t *testing.T) {
 func TestReleaseLock_DoesNotDeleteOthersLease(t *testing.T) {
 	mr := miniredis.RunT(t)
 	rc := redis.NewClient(&redis.Options{Addr: mr.Addr()})
-	defer rc.Close()
+	defer func() { _ = rc.Close() }()
 
 	j1, _ := New(Config{
 		Redis: rc, Interval: time.Hour, LeaseTTL: 30 * time.Second,
@@ -75,7 +75,7 @@ func TestReleaseLock_DoesNotDeleteOthersLease(t *testing.T) {
 func TestGCRateLimit_OnePerInterval(t *testing.T) {
 	mr := miniredis.RunT(t)
 	rc := redis.NewClient(&redis.Options{Addr: mr.Addr()})
-	defer rc.Close()
+	defer func() { _ = rc.Close() }()
 
 	j, err := New(Config{
 		Redis: rc, Interval: time.Hour, LeaseTTL: 30 * time.Second,
@@ -107,7 +107,7 @@ func TestConfigValidation(t *testing.T) {
 
 	mr := miniredis.RunT(t)
 	rc := redis.NewClient(&redis.Options{Addr: mr.Addr()})
-	defer rc.Close()
+	defer func() { _ = rc.Close() }()
 
 	_, err = New(Config{Redis: rc})
 	assert.Error(t, err, "missing repos")

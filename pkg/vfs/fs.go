@@ -374,7 +374,7 @@ func validateChunkIntegrity(chunks []Chunk) error {
 
 	for _, chunk := range chunks {
 		if indexMap[chunk.ChunkIndex] {
-			return fmt.Errorf("Duplicate chunk index %d", chunk.ChunkIndex)
+			return fmt.Errorf("duplicate chunk index %d", chunk.ChunkIndex)
 		}
 		indexMap[chunk.ChunkIndex] = true
 
@@ -386,7 +386,7 @@ func validateChunkIntegrity(chunks []Chunk) error {
 	// Verify contiguous sequence starting from 0
 	for i := 0; i <= maxIndex; i++ {
 		if !indexMap[i] {
-			return fmt.Errorf("Chunk %d missing", i)
+			return fmt.Errorf("chunk %d missing", i)
 		}
 	}
 

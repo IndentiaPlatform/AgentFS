@@ -98,7 +98,7 @@ func main() {
 		Password: cfg.VectorStore.Redis.Password,
 		DB:       cfg.VectorStore.Redis.DB,
 	})
-	defer rc.Close()
+	defer func() { _ = rc.Close() }()
 
 	j, err := janitor.New(janitor.Config{
 		Redis:        rc,

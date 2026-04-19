@@ -30,7 +30,7 @@ func newTestRESTAdapter(t *testing.T) (*ZillizRESTAdapter, *http.ServeMux) {
 
 func writeJSON(w http.ResponseWriter, v interface{}) {
 	w.Header().Set("Content-Type", "application/json")
-	json.NewEncoder(w).Encode(map[string]interface{}{
+	_ = json.NewEncoder(w).Encode(map[string]interface{}{
 		"code": 0,
 		"data": v,
 	})
@@ -231,7 +231,7 @@ func TestZillizREST_APIError(t *testing.T) {
 
 	mux.HandleFunc("/v2/vectordb/entities/query", func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "application/json")
-		json.NewEncoder(w).Encode(map[string]interface{}{
+		_ = json.NewEncoder(w).Encode(map[string]interface{}{
 			"code":    500,
 			"message": "internal error",
 		})

@@ -63,13 +63,13 @@ func NewSQLiteAdapter(cfg SQLiteConfig) (*SQLiteAdapter, error) {
 
 	// Enable WAL mode for better concurrent performance
 	if _, err := db.Exec("PRAGMA journal_mode=WAL"); err != nil {
-		db.Close()
+		_ = db.Close()
 		return nil, fmt.Errorf("set WAL mode: %w", err)
 	}
 
 	adapter := &SQLiteAdapter{db: db, dimension: cfg.Dimension}
 	if err := adapter.initSchema(); err != nil {
-		db.Close()
+		_ = db.Close()
 		return nil, err
 	}
 
@@ -145,7 +145,7 @@ func (s *SQLiteAdapter) UpsertChunks(ctx context.Context, chunks []vfs.Chunk) er
 	if err != nil {
 		return err
 	}
-	defer tx.Rollback()
+	defer func() { _ = tx.Rollback() }()
 
 	stmt, err := tx.PrepareContext(ctx, `
 		INSERT OR REPLACE INTO documents (id, doc_type, page_slug, chunk_index, text, vector)
@@ -154,7 +154,7 @@ func (s *SQLiteAdapter) UpsertChunks(ctx context.Context, chunks []vfs.Chunk) er
 	if err != nil {
 		return err
 	}
-	defer stmt.Close()
+	defer func() { _ = stmt.Close() }()
 
 	for _, c := range chunks {
 		var vecBlob interface{}
@@ -179,7 +179,7 @@ func (s *SQLiteAdapter) GetChunksByPage(ctx context.Context, pageSlug string) ([
 	if err != nil {
 		return nil, err
 	}
-	defer rows.Close()
+	defer func() { _ = rows.Close() }()
 
 	var chunks []vfs.Chunk
 	for rows.Next() {
@@ -250,7 +250,7 @@ func (s *SQLiteAdapter) SearchText(ctx context.Context, pattern string, filter v
 	if err != nil {
 		return nil, err
 	}
-	defer rows.Close()
+	defer func() { _ = rows.Close() }()
 
 	var chunks []vfs.Chunk
 	for rows.Next() {
@@ -280,7 +280,7 @@ func (s *SQLiteAdapter) SearchVector(ctx context.Context, queryVec []float32, fi
 	if err != nil {
 		return nil, err
 	}
-	defer rows.Close()
+	defer func() { _ = rows.Close() }()
 
 	type candidate struct {
 		chunk    vfs.Chunk

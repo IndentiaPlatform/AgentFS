@@ -161,7 +161,7 @@ func runRewrite(argv []string, mirror, mountRoot string) int {
 			sep = 0
 		}
 		out := bufio.NewWriterSize(os.Stdout, 64*1024)
-		defer out.Flush()
+		defer func() { _ = out.Flush() }()
 		for {
 			chunk, err := br.ReadBytes(sep)
 			if len(chunk) > 0 {
@@ -172,13 +172,13 @@ func runRewrite(argv []string, mirror, mountRoot string) int {
 					chunk = chunk[:len(chunk)-1]
 				}
 				if bytes.HasPrefix(chunk, mir) {
-					out.Write(mnt)
-					out.Write(chunk[len(mir):])
+					_, _ = out.Write(mnt)
+					_, _ = out.Write(chunk[len(mir):])
 				} else {
-					out.Write(chunk)
+					_, _ = out.Write(chunk)
 				}
 				if term != 0 {
-					out.WriteByte(term)
+					_ = out.WriteByte(term)
 				}
 			}
 			if err != nil {
@@ -188,7 +188,7 @@ func runRewrite(argv []string, mirror, mountRoot string) int {
 	}()
 
 	err := cmd.Run()
-	pw.Close()
+	_ = pw.Close()
 	<-done
 	if err != nil {
 		if ee, ok := err.(*exec.ExitError); ok {

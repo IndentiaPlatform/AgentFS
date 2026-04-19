@@ -69,7 +69,7 @@ func main() {
 	if err != nil {
 		fatal("connect to Milvus Cloud", err)
 	}
-	defer store.Close()
+	defer func() { _ = store.Close() }()
 
 	// Initialize PathTree
 	fmt.Println("--- Step 1: Init ---")

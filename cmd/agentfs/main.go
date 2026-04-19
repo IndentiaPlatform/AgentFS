@@ -300,7 +300,7 @@ var benchCmd = &cobra.Command{
 			if err := report.WriteJSON(output); err != nil {
 				return fmt.Errorf("write report: %w", err)
 			}
-			fmt.Fprintf(os.Stdout, "Report saved to: %s\n", output)
+			_, _ = fmt.Fprintf(os.Stdout, "Report saved to: %s\n", output)
 		}
 
 		return nil

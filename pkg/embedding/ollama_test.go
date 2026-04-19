@@ -30,7 +30,9 @@ func TestOllamaEmbed(t *testing.T) {
 		resp, _ := json.Marshal(map[string]interface{}{
 			"embeddings": [][]float32{expected},
 		})
-		w.Write(resp)
+		if _, err := w.Write(resp); err != nil {
+			t.Fatalf("failed to write response: %v", err)
+		}
 	}))
 	defer server.Close()
 
@@ -57,7 +59,9 @@ func TestOllamaEmbedBatch(t *testing.T) {
 
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		var reqBody map[string]interface{}
-		json.NewDecoder(r.Body).Decode(&reqBody)
+		if err := json.NewDecoder(r.Body).Decode(&reqBody); err != nil {
+			t.Fatalf("failed to decode request: %v", err)
+		}
 
 		input, ok := reqBody["input"].([]interface{})
 		if !ok {
@@ -75,7 +79,9 @@ func TestOllamaEmbedBatch(t *testing.T) {
 		resp, _ := json.Marshal(map[string]interface{}{
 			"embeddings": embeddings,
 		})
-		w.Write(resp)
+		if _, err := w.Write(resp); err != nil {
+			t.Fatalf("failed to write response: %v", err)
+		}
 	}))
 	defer server.Close()
 
@@ -107,7 +113,9 @@ func TestOllamaEmbedBatch_Empty(t *testing.T) {
 func TestOllamaEmbed_ErrorStatus(t *testing.T) {
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.WriteHeader(http.StatusInternalServerError)
-		w.Write([]byte("model not found"))
+		if _, err := w.Write([]byte("model not found")); err != nil {
+			t.Fatalf("failed to write response: %v", err)
+		}
 	}))
 	defer server.Close()
 
@@ -123,7 +131,9 @@ func TestOllamaEmbed_ErrorStatus(t *testing.T) {
 func TestOllamaEmbed_MalformedResponse(t *testing.T) {
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.WriteHeader(http.StatusOK)
-		w.Write([]byte("not json"))
+		if _, err := w.Write([]byte("not json")); err != nil {
+			t.Fatalf("failed to write response: %v", err)
+		}
 	}))
 	defer server.Close()
 
@@ -141,7 +151,9 @@ func TestOllamaEmbed_EmptyEmbeddings(t *testing.T) {
 		resp, _ := json.Marshal(map[string]interface{}{
 			"embeddings": [][]float32{},
 		})
-		w.Write(resp)
+		if _, err := w.Write(resp); err != nil {
+			t.Fatalf("failed to write response: %v", err)
+		}
 	}))
 	defer server.Close()
 
@@ -162,7 +174,9 @@ func TestOllamaEmbed_WithAPIKey(t *testing.T) {
 		resp, _ := json.Marshal(map[string]interface{}{
 			"embeddings": [][]float32{{0.1}},
 		})
-		w.Write(resp)
+		if _, err := w.Write(resp); err != nil {
+			t.Fatalf("failed to write response: %v", err)
+		}
 	}))
 	defer server.Close()
 
@@ -188,7 +202,9 @@ func TestOllamaEmbed_NoAPIKey(t *testing.T) {
 		resp, _ := json.Marshal(map[string]interface{}{
 			"embeddings": [][]float32{{0.1}},
 		})
-		w.Write(resp)
+		if _, err := w.Write(resp); err != nil {
+			t.Fatalf("failed to write response: %v", err)
+		}
 	}))
 	defer server.Close()
 
