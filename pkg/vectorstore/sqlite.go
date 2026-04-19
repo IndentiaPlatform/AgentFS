@@ -14,7 +14,7 @@ import (
 
 	_ "modernc.org/sqlite"
 
-	"gitlab.lvm.local/indentia/agentfs/pkg/vfs"
+	"github.com/IndentiaPlatform/AgentFS/pkg/vfs"
 )
 
 // SQLiteAdapter implements VectorStore using a local SQLite database.

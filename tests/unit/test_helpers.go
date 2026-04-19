@@ -8,7 +8,7 @@ import (
 
 	"gopkg.in/yaml.v3"
 
-	"gitlab.lvm.local/indentia/agentfs/pkg/vfs"
+	"github.com/IndentiaPlatform/AgentFS/pkg/vfs"
 )
 
 // validateChunkIntegrity checks that chunks form a valid contiguous sequence
@@ -42,7 +42,7 @@ func validateChunkIntegrity(chunks []vfs.Chunk) error {
 	return nil
 }
 
-// loadConfig parses and validates VKFS configuration
+// loadConfig parses and validates AgentFS configuration
 func loadConfig(configYAML string) (*Config, error) {
 	if configYAML == "" {
 		return nil, errors.New("config file is empty")

@@ -1,47 +1,11 @@
-# Binaries
-bin/
-/vkfs
-/vkfs-admin
-/sqlite_demo
-/milvus_demo
-/zilliz_cloud_demo
-*.exe
-*.exe~
-*.dll
-*.so
-*.dylib
-
-# Test
-*.out
-*.test
-*.prof
-
-# Dependencies
-vendor/
-
-# IDE
-.idea/
-.vscode/
-*.swp
-*.swo
-*~
-
-# OS
 .DS_Store
-Thumbs.db
-
-# Config
-config.yaml
-
-SPEC.md
-
-articles/*
-articles/*
-
-# Cortex local settings (personal overrides)
-.cortex/settings.local.json
-
-# Bench/test scratch (created by scripts/multipod-*.sh into the bind mount)
+bin/
+dist/
+tmp/
+.agentfs/
+dump.rdb
 .bench-cfg.yaml
 .tmp-cfg.yaml
-dump.rdb
+*.db
+*.test
+coverage.out

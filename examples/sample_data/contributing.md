@@ -1,13 +1,13 @@
-# Contributing to VKFS
+# Contributing to AgentFS
 
-Thank you for your interest in contributing to VKFS!
+Thank you for your interest in contributing to AgentFS!
 
 ## Development Setup
 
 ```bash
 # Clone the repository
-git clone https://github.com/ZeroZ-lab/vkfs.git
-cd vkfs
+git clone https://github.com/IndentiaPlatform/AgentFS.git
+cd agentfs
 
 # Build
 make build
@@ -26,7 +26,7 @@ pkg/vfs/          Core filesystem logic and interfaces
 pkg/vectorstore/  Vector store adapters (SQLite, Zilliz, Milvus)
 pkg/embedding/    Embedding providers (OpenAI, Cohere, SiliconFlow)
 internal/config/  Configuration loading
-cmd/vkfs/         Main CLI
+cmd/agentfs/         Main CLI
 cmd/agentfs-admin/   Admin CLI
 ```
 

@@ -1,13 +1,13 @@
-# Linux dev image for building + smoke-testing vkfs-mount.
+# Linux dev image for building + smoke-testing agentfs-mount.
 #
-# Build:  docker build -t vkfs-dev-fuse -f scripts/dev-fuse.Dockerfile .
+# Build:  docker build -t agentfs-dev-fuse -f scripts/dev-fuse.Dockerfile .
 # Run:    docker run --rm -it --cap-add SYS_ADMIN --device /dev/fuse \
-#           -v "$PWD":/src -w /src vkfs-dev-fuse bash
+#           -v "$PWD":/src -w /src agentfs-dev-fuse bash
 #
 # Inside the container:
 #   redis-server --daemonize yes
 #   make build-mount
-#   ./scripts/fuse-smoke.sh /tmp/vkfs-smoke
+#   ./scripts/fuse-smoke.sh /tmp/agentfs-smoke
 FROM docker.io/library/golang:1.26
 
 RUN apt-get update && apt-get install -y --no-install-recommends \

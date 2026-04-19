@@ -1,4 +1,4 @@
-# VKFS TODO
+# AgentFS TODO
 
 ## Phase 1: Test Coverage
 - [ ] T1. SQLite adapter unit tests

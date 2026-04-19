@@ -17,19 +17,19 @@ import (
 //
 // Format reference (matches the Rust writer in trigrep-index/src/ondisk.rs):
 //
-//   lookup.bin   — sorted array of 16-byte records
-//                    u32 trigram_hash  (little-endian)
-//                    u64 postings_offset
-//                    u32 postings_length  (in 6-byte entries)
-//   postings.bin — concatenated 6-byte entries:
-//                    u32 file_id
-//                    u8  loc_mask (unused here)
-//                    u8  next_mask (unused here)
-//   files.bin    — concatenated variable-length records:
-//                    u32 file_id
-//                    u32 path_len
-//                    path_len bytes (UTF-8)
-//   meta.json    — small JSON with version + counts + timestamps.
+//	lookup.bin   — sorted array of 16-byte records
+//	                 u32 trigram_hash  (little-endian)
+//	                 u64 postings_offset
+//	                 u32 postings_length  (in 6-byte entries)
+//	postings.bin — concatenated 6-byte entries:
+//	                 u32 file_id
+//	                 u8  loc_mask (unused here)
+//	                 u8  next_mask (unused here)
+//	files.bin    — concatenated variable-length records:
+//	                 u32 file_id
+//	                 u32 path_len
+//	                 path_len bytes (UTF-8)
+//	meta.json    — small JSON with version + counts + timestamps.
 //
 // All little-endian. All files mmap-safe; we read them once into memory at
 // Open time — reindexing writes new files atomically so a stale Reader stays
@@ -102,7 +102,9 @@ func decodeFilesBin(b []byte) (map[uint32]string, error) {
 }
 
 // trigramHash matches trigrep-index/src/types.rs::trigram_hash exactly:
-//   ((a as u32) << 16) | ((b as u32) << 8) | (c as u32)
+//
+//	((a as u32) << 16) | ((b as u32) << 8) | (c as u32)
+//
 // The first byte lives in the HIGH 16 bits, not the low 16. An earlier draft
 // had these swapped, which turned every lookup into a collision roulette.
 func trigramHash(a, b, c byte) uint32 {

@@ -1,4 +1,4 @@
-module gitlab.lvm.local/indentia/agentfs
+module github.com/IndentiaPlatform/AgentFS
 
 go 1.25.0
 

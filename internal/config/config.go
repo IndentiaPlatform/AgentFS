@@ -8,7 +8,7 @@ import (
 	"gopkg.in/yaml.v3"
 )
 
-// Config represents the VKFS configuration
+// Config represents the AgentFS configuration
 type Config struct {
 	VectorStore struct {
 		Backend string `yaml:"backend"` // "zilliz", "qdrant", or "sqlite"
@@ -27,15 +27,15 @@ type Config struct {
 			APIKey     string `yaml:"api_key"`
 			Collection string `yaml:"collection"`
 		} `yaml:"qdrant"`
-			SQLite struct {
-				Path string `yaml:"path"`
-			} `yaml:"sqlite"`
-			Redis struct {
-				Addr     string `yaml:"addr"`     // e.g. "localhost:6379"
-				Password string `yaml:"password"` // optional
-				DB       int    `yaml:"db"`       // logical DB
-			} `yaml:"redis"`
-		} `yaml:"vectorstore"`
+		SQLite struct {
+			Path string `yaml:"path"`
+		} `yaml:"sqlite"`
+		Redis struct {
+			Addr     string `yaml:"addr"`     // e.g. "localhost:6379"
+			Password string `yaml:"password"` // optional
+			DB       int    `yaml:"db"`       // logical DB
+		} `yaml:"redis"`
+	} `yaml:"vectorstore"`
 
 	Embedding struct {
 		Provider string `yaml:"provider"` // "openai", "cohere", "siliconflow", or "ollama"
@@ -93,12 +93,18 @@ type Config struct {
 		// the same file hits the kernel page cache with zero FUSE round-trips.
 		// Default true.
 		AutoCache *bool `yaml:"auto_cache"`
+		// PrefetchGlobs lists path patterns to read into the local cache at
+		// mount startup, in the background. Designed for `.git/objects/pack/*`:
+		// the first git read of an unwarmed pack can be tens of MB through
+		// Redis, while a pre-warmed read is local. Patterns are matched
+		// against both the full path and the basename. Requires CacheDir.
+		PrefetchGlobs []string `yaml:"prefetch_globs"`
 	} `yaml:"fuse"`
 
 	Trigrep struct {
 		Enabled           bool   `yaml:"enabled"`
-		Binary            string `yaml:"binary"`      // path to trigrep CLI; default: PATH lookup
-		SourceDir         string `yaml:"source_dir"`  // default: <fuse.cache_dir>/trigrep-src
+		Binary            string `yaml:"binary"`     // path to trigrep CLI; default: PATH lookup
+		SourceDir         string `yaml:"source_dir"` // default: <fuse.cache_dir>/trigrep-src
 		DebounceWaitMS    int    `yaml:"debounce_wait_ms"`
 		DebounceMaxEvents int    `yaml:"debounce_max_events"`
 	} `yaml:"trigrep"`
@@ -183,15 +189,15 @@ func (c *Config) Validate() error {
 	}
 
 	if c.VectorStore.Backend == "milvus" {
-			if c.VectorStore.Milvus.Endpoint == "" {
-				return fmt.Errorf("milvus.endpoint is required")
-			}
-			if c.VectorStore.Milvus.Collection == "" {
-				return fmt.Errorf("milvus.collection is required")
-			}
+		if c.VectorStore.Milvus.Endpoint == "" {
+			return fmt.Errorf("milvus.endpoint is required")
 		}
+		if c.VectorStore.Milvus.Collection == "" {
+			return fmt.Errorf("milvus.collection is required")
+		}
+	}
 
-		if c.VectorStore.Backend == "qdrant" {
+	if c.VectorStore.Backend == "qdrant" {
 		if c.VectorStore.Qdrant.Endpoint == "" {
 			return fmt.Errorf("qdrant.endpoint is required")
 		}

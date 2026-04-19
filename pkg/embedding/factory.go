@@ -3,7 +3,7 @@ package embedding
 import (
 	"fmt"
 
-	"gitlab.lvm.local/indentia/agentfs/internal/config"
+	"github.com/IndentiaPlatform/AgentFS/internal/config"
 )
 
 // NewFromConfig creates an EmbeddingProvider based on the configuration.

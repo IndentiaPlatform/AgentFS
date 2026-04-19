@@ -16,8 +16,8 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"gitlab.lvm.local/indentia/agentfs/pkg/vectorstore"
-	"gitlab.lvm.local/indentia/agentfs/pkg/vfs"
+	"github.com/IndentiaPlatform/AgentFS/pkg/vectorstore"
+	"github.com/IndentiaPlatform/AgentFS/pkg/vfs"
 )
 
 func newTestStack(t *testing.T) (*vectorstore.RedisAdapter, *redis.Client) {

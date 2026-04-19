@@ -7,16 +7,18 @@ import (
 	"strconv"
 	"strings"
 
-	"gitlab.lvm.local/indentia/agentfs/pkg/vfs"
+	"github.com/IndentiaPlatform/AgentFS/pkg/vfs"
 )
 
 // ensureFTIndex creates the RediSearch index used for text + vector search.
 // Schema:
-//   prefix "agentfs:chunk:"
-//   TEXT    text                (weighted 1.0, phonetic off)
-//   TAG     page_slug           SEPARATOR "/"   (enables "prefix" search via tag)
-//   NUMERIC chunk_index SORTABLE
-//   VECTOR  embedding HNSW      DIM <dimension> DISTANCE_METRIC COSINE TYPE FLOAT32
+//
+//	prefix "agentfs:chunk:"
+//	TEXT    text                (weighted 1.0, phonetic off)
+//	TAG     page_slug           SEPARATOR "/"   (enables "prefix" search via tag)
+//	NUMERIC chunk_index SORTABLE
+//	VECTOR  embedding HNSW      DIM <dimension> DISTANCE_METRIC COSINE TYPE FLOAT32
+//
 // If the index already exists with compatible schema, FT.CREATE returns "already exists" which we treat as success.
 func (a *RedisAdapter) ensureFTIndex(ctx context.Context) error {
 	args := []interface{}{

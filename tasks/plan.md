@@ -1,4 +1,4 @@
-# VKFS Development Plan
+# AgentFS Development Plan
 
 Generated: 2026-04-06
 Status: Draft
@@ -73,12 +73,12 @@ Status: Draft
 ### Phase 3: Quality & Documentation
 
 #### T6. CLI command tests
-- **Scope**: `cmd/vkfs/main_test.go`
+- **Scope**: `cmd/agentfs/main_test.go`
 - **Acceptance**:
   - Test each subcommand with mock VectorStore
   - Verify output format (ls, stat, cat, grep, search)
   - Error cases (path not found, empty query)
-- **Verify**: `go test ./cmd/vkfs/... -v`
+- **Verify**: `go test ./cmd/agentfs/... -v`
 - **Depends on**: T1
 
 #### T7. Add internal/config to CI + update docs

@@ -72,6 +72,35 @@ func TestReleaseLock_DoesNotDeleteOthersLease(t *testing.T) {
 	assert.False(t, ok, "j1's lease must still be held after j2's no-op release")
 }
 
+func TestGCRateLimit_OnePerInterval(t *testing.T) {
+	mr := miniredis.RunT(t)
+	rc := redis.NewClient(&redis.Options{Addr: mr.Addr()})
+	defer rc.Close()
+
+	j, err := New(Config{
+		Redis: rc, Interval: time.Hour, LeaseTTL: 30 * time.Second,
+		GCInterval: 5 * time.Minute,
+		Repos:      []RepoConfig{{Path: "/dev/null"}},
+	})
+	require.NoError(t, err)
+
+	ctx := context.Background()
+	repo := j.cfg.Repos[0]
+	gcKey := "agentfs:janitor:gc:" + repo.Path
+
+	// First call claims the slot. The actual `git gc` will fail on /dev/null
+	// but the rate-limit key is set BEFORE git runs, so the failure path
+	// drops it. We test the rate-limit semantics by inspecting Redis state.
+	_ = j.maybeGC(ctx, repo) // git gc fails on /dev/null → key gets dropped
+
+	// Pre-set the key as if a previous successful gc ran; second call must skip.
+	require.NoError(t, rc.Set(ctx, gcKey, "previous", 5*time.Minute).Err())
+	err = j.maybeGC(ctx, repo)
+	require.NoError(t, err, "skip path must succeed quietly")
+	val, _ := rc.Get(ctx, gcKey).Result()
+	assert.Equal(t, "previous", val, "rate-limit key must not be overwritten by skipped run")
+}
+
 func TestConfigValidation(t *testing.T) {
 	_, err := New(Config{})
 	assert.Error(t, err, "missing Redis")

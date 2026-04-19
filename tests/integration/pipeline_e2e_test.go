@@ -1,3 +1,6 @@
+//go:build integration
+// +build integration
+
 package integration
 
 import (
@@ -15,13 +18,15 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"gitlab.lvm.local/indentia/agentfs/pkg/indexer"
-	"gitlab.lvm.local/indentia/agentfs/pkg/vectorstore"
-	"gitlab.lvm.local/indentia/agentfs/pkg/vfs"
+	"github.com/IndentiaPlatform/AgentFS/pkg/indexer"
+	"github.com/IndentiaPlatform/AgentFS/pkg/vectorstore"
+	"github.com/IndentiaPlatform/AgentFS/pkg/vfs"
 )
 
 // TestPipelineE2E exercises the full write-path without FUSE:
-//   VirtualFS.Put  → RedisAdapter (HSET+chunks+XADD)  → Indexer  → mock Cortex HTTP.
+//
+//	VirtualFS.Put  → RedisAdapter (HSET+chunks+XADD)  → Indexer  → mock Cortex HTTP.
+//
 // This proves the library-level pipeline is correct; the FUSE layer is only a POSIX adapter on top.
 func TestPipelineE2E_WriteRoundTripsToCortex(t *testing.T) {
 	// --- Fake Cortex ------------------------------------------------------
@@ -41,7 +46,7 @@ func TestPipelineE2E_WriteRoundTripsToCortex(t *testing.T) {
 	}))
 	defer cortex.Close()
 
-	// --- Redis + VKFS adapter ---------------------------------------------
+	// --- Redis + AgentFS adapter ---------------------------------------------
 	mr := miniredis.RunT(t)
 	rc := redis.NewClient(&redis.Options{Addr: mr.Addr()})
 	defer rc.Close()

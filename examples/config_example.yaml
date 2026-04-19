@@ -4,7 +4,7 @@
 vectorstore:
   backend: sqlite
   sqlite:
-    path: "~/.agentfs/vkfs.db"
+    path: "~/.agentfs/agentfs.db"
 
 embedding:
   provider: siliconflow

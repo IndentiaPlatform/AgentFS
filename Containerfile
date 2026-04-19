@@ -1,4 +1,4 @@
-# Multi-stage build for IndentiaAgentFS.
+# Multi-stage build for Indentia AgentFS.
 #
 # Stages:
 #   builder   — compiles the non-FUSE binaries (agentfs, agentfs-admin, agentfs-indexer)
@@ -6,8 +6,8 @@
 #   mount     — separate image that adds agentfs-mount (requires fuse3 headers at build time, libfuse3 at runtime)
 #
 # Build examples:
-#   buildah bud --target runtime -t quay.lvm.local/lvmit/agentfs:latest .
-#   buildah bud --target mount   -t quay.lvm.local/lvmit/agentfs-mount:latest .
+#   docker build --target runtime -t ghcr.io/indentiaplatform/agentfs:latest .
+#   docker build --target mount   -t ghcr.io/indentiaplatform/agentfs-mount:latest .
 
 ARG GO_VERSION=1.26
 

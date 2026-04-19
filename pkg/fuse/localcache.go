@@ -18,13 +18,15 @@ import (
 // live on a Kubernetes emptyDir: ephemeral, per-pod, cleaned on startup.
 //
 // Flow (read):
-//   Open   → Get(slug, expectedMtime) → hit: serve from local fd (kernel cache)
-//                                        miss/stale: fetch from Redis → Put
-//   Read   → (never hits the cache directly; FUSE per-FH buffer holds bytes
-//            that were loaded through Get at Open time)
+//
+//	Open   → Get(slug, expectedMtime) → hit: serve from local fd (kernel cache)
+//	                                     miss/stale: fetch from Redis → Put
+//	Read   → (never hits the cache directly; FUSE per-FH buffer holds bytes
+//	         that were loaded through Get at Open time)
 //
 // Flow (write):
-//   Release → Put(slug, content, mtime)   (mirrors Redis write-back)
+//
+//	Release → Put(slug, content, mtime)   (mirrors Redis write-back)
 //
 // Invalidation across pods is via Redis pub/sub on agentfs:<tenant>:inval.
 // Subscribers call Invalidate(slug) on receipt.

@@ -32,7 +32,7 @@ import (
 	"strings"
 	"syscall"
 
-	"gitlab.lvm.local/indentia/agentfs/pkg/trigrep"
+	"github.com/IndentiaPlatform/AgentFS/pkg/trigrep"
 )
 
 const realGrep = "/bin/grep"
@@ -83,8 +83,8 @@ type grepArgs struct {
 	wordRegexp bool
 	fixedStr   bool
 	invert     bool
-	extendedRE bool // -E
-	filesOnly  bool // -l / --files-with-matches
+	extendedRE bool     // -E
+	filesOnly  bool     // -l / --files-with-matches
 	passthru   []string // everything else, forwarded verbatim to grep
 }
 

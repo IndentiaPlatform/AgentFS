@@ -10,7 +10,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"gitlab.lvm.local/indentia/agentfs/pkg/vfs"
+	"github.com/IndentiaPlatform/AgentFS/pkg/vfs"
 )
 
 func newTestRESTAdapter(t *testing.T) (*ZillizRESTAdapter, *http.ServeMux) {
@@ -21,7 +21,7 @@ func newTestRESTAdapter(t *testing.T) (*ZillizRESTAdapter, *http.ServeMux) {
 		Endpoint:   server.URL,
 		APIKey:     "test-key",
 		Collection: "test_col",
-		Dimension: 4,
+		Dimension:  4,
 	})
 	require.NoError(t, err)
 	t.Cleanup(server.Close)
@@ -48,7 +48,7 @@ func TestZillizREST_UpsertPathTree(t *testing.T) {
 	}
 
 	mux.HandleFunc("/v2/vectordb/entities/upsert", func(w http.ResponseWriter, r *http.Request) {
-		writeJSON(w,map[string]interface{}{"upsertCount": 1})
+		writeJSON(w, map[string]interface{}{"upsertCount": 1})
 	})
 
 	err := adapter.UpsertPathTree(ctx, tree)
@@ -66,7 +66,7 @@ func TestZillizREST_GetPathTree(t *testing.T) {
 	treeJSON, _ := json.Marshal(expected)
 
 	mux.HandleFunc("/v2/vectordb/entities/query", func(w http.ResponseWriter, r *http.Request) {
-		writeJSON(w,[]map[string]interface{}{
+		writeJSON(w, []map[string]interface{}{
 			{"content": string(treeJSON)},
 		})
 	})
@@ -81,7 +81,7 @@ func TestZillizREST_GetPathTree_NotFound(t *testing.T) {
 	ctx := context.Background()
 
 	mux.HandleFunc("/v2/vectordb/entities/query", func(w http.ResponseWriter, r *http.Request) {
-		writeJSON(w,[]interface{}{})
+		writeJSON(w, []interface{}{})
 	})
 
 	_, err := adapter.GetPathTree(ctx)
@@ -98,7 +98,7 @@ func TestZillizREST_UpsertChunks(t *testing.T) {
 	}
 
 	mux.HandleFunc("/v2/vectordb/entities/upsert", func(w http.ResponseWriter, r *http.Request) {
-		writeJSON(w,map[string]interface{}{"upsertCount": 1})
+		writeJSON(w, map[string]interface{}{"upsertCount": 1})
 	})
 
 	err := adapter.UpsertChunks(ctx, chunks)
@@ -117,7 +117,7 @@ func TestZillizREST_GetChunksByPage(t *testing.T) {
 	ctx := context.Background()
 
 	mux.HandleFunc("/v2/vectordb/entities/query", func(w http.ResponseWriter, r *http.Request) {
-		writeJSON(w,[]map[string]interface{}{
+		writeJSON(w, []map[string]interface{}{
 			{"id": "c0", "page_slug": "/a.md", "chunk_index": float64(0), "text": "hello"},
 			{"id": "c1", "page_slug": "/a.md", "chunk_index": float64(1), "text": "world"},
 		})
@@ -135,7 +135,7 @@ func TestZillizREST_DeleteChunksByPage(t *testing.T) {
 	ctx := context.Background()
 
 	mux.HandleFunc("/v2/vectordb/entities/delete", func(w http.ResponseWriter, r *http.Request) {
-		writeJSON(w,map[string]interface{}{"deleteCount": 2})
+		writeJSON(w, map[string]interface{}{"deleteCount": 2})
 	})
 
 	err := adapter.DeleteChunksByPage(ctx, "/a.md")
@@ -153,14 +153,14 @@ func TestZillizREST_UpsertGetLazyPointer(t *testing.T) {
 	}
 
 	mux.HandleFunc("/v2/vectordb/entities/upsert", func(w http.ResponseWriter, r *http.Request) {
-		writeJSON(w,map[string]interface{}{"upsertCount": 1})
+		writeJSON(w, map[string]interface{}{"upsertCount": 1})
 	})
 
 	err := adapter.UpsertLazyPointer(ctx, pointer)
 	require.NoError(t, err)
 
 	mux.HandleFunc("/v2/vectordb/entities/query", func(w http.ResponseWriter, r *http.Request) {
-		writeJSON(w,[]map[string]interface{}{
+		writeJSON(w, []map[string]interface{}{
 			{"page_slug": "/large/file.md", "external_url": "s3://bucket/key", "size": float64(1024)},
 		})
 	})
@@ -176,7 +176,7 @@ func TestZillizREST_GetLazyPointer_NotFound(t *testing.T) {
 	ctx := context.Background()
 
 	mux.HandleFunc("/v2/vectordb/entities/query", func(w http.ResponseWriter, r *http.Request) {
-		writeJSON(w,[]interface{}{})
+		writeJSON(w, []interface{}{})
 	})
 
 	got, err := adapter.GetLazyPointer(ctx, "/nonexistent.md")
@@ -189,7 +189,7 @@ func TestZillizREST_SearchText(t *testing.T) {
 	ctx := context.Background()
 
 	mux.HandleFunc("/v2/vectordb/entities/query", func(w http.ResponseWriter, r *http.Request) {
-		writeJSON(w,[]map[string]interface{}{
+		writeJSON(w, []map[string]interface{}{
 			{"id": "c0", "page_slug": "/a.md", "chunk_index": float64(0), "text": "Go language"},
 		})
 	})
@@ -205,7 +205,7 @@ func TestZillizREST_SearchVector(t *testing.T) {
 	ctx := context.Background()
 
 	mux.HandleFunc("/v2/vectordb/entities/search", func(w http.ResponseWriter, r *http.Request) {
-		writeJSON(w,[]map[string]interface{}{
+		writeJSON(w, []map[string]interface{}{
 			{"id": "c0", "page_slug": "/a.md", "chunk_index": float64(0), "text": "close", "distance": float64(0.1)},
 		})
 	})
@@ -231,10 +231,10 @@ func TestZillizREST_APIError(t *testing.T) {
 
 	mux.HandleFunc("/v2/vectordb/entities/query", func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "application/json")
-			json.NewEncoder(w).Encode(map[string]interface{}{
-				"code":    500,
-				"message": "internal error",
-			})
+		json.NewEncoder(w).Encode(map[string]interface{}{
+			"code":    500,
+			"message": "internal error",
+		})
 	})
 
 	_, err := adapter.GetPathTree(ctx)

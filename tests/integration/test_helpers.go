@@ -1,3 +1,6 @@
+//go:build integration
+// +build integration
+
 package integration
 
 import (
@@ -8,8 +11,8 @@ import (
 
 	"github.com/stretchr/testify/require"
 
-	"gitlab.lvm.local/indentia/agentfs/pkg/vectorstore"
-	"gitlab.lvm.local/indentia/agentfs/pkg/vfs"
+	"github.com/IndentiaPlatform/AgentFS/pkg/vectorstore"
+	"github.com/IndentiaPlatform/AgentFS/pkg/vfs"
 )
 
 // Test helper functions for setting up test fixtures
@@ -159,11 +162,11 @@ func runVKFSAdminInit(ctx context.Context, store vectorstore.VectorStore) error 
 	return store.UpsertPathTree(ctx, tree)
 }
 
-// runVKFSCommand executes a vkfs CLI command and returns output
+// runVKFSCommand executes a agentfs CLI command and returns output
 func runVKFSCommand(ctx context.Context, command string, args ...string) (string, error) {
-	// This would exec the actual vkfs binary
+	// This would exec the actual agentfs binary
 	// For now, stub implementation
-	panic("implement me: exec vkfs CLI binary")
+	panic("implement me: exec agentfs CLI binary")
 }
 
 // ingestTestFile ingests a file into the vector store
@@ -214,7 +217,7 @@ func writeTestConfig(t *testing.T, config string) {
 	t.Setenv("AGENTFS_CONFIG", configPath)
 }
 
-// captureVKFSLogs captures log output from vkfs commands
+// captureVKFSLogs captures log output from agentfs commands
 func captureVKFSLogs(t *testing.T) string {
 	t.Helper()
 	// Implementation would capture stderr/log file

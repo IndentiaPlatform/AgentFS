@@ -10,7 +10,7 @@ Local file-based storage. Best for development and single-machine deployments.
 vectorstore:
   backend: sqlite
   sqlite:
-    path: "~/.agentfs/vkfs.db"  # optional, defaults to ~/.agentfs/vkfs.db
+    path: "~/.agentfs/agentfs.db"  # optional, defaults to ~/.agentfs/agentfs.db
 ```
 
 **Characteristics:**
@@ -116,6 +116,6 @@ endpoint: "https://${MILVUS_HOST}:${MILVUS_PORT}"
 
 ## Config File Discovery
 
-VKFS looks for config in this order:
+AgentFS looks for config in this order:
 1. `AGENTFS_CONFIG` environment variable (exact path)
 2. `~/.agentfs/config.yaml` (default location)

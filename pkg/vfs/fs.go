@@ -25,10 +25,10 @@ func validateRegexPattern(pattern string) error {
 	// Check for dangerous patterns that could cause catastrophic backtracking
 	// e.g., nested quantifiers like (a+)+, (a*)*, etc.
 	dangerousPatterns := []string{
-		`\+\)`,   // )+ patterns
-		`\*\)`,   // )* patterns
-		`\+\+`,   // ++ patterns
-		`\*\*`,   // ** patterns
+		`\+\)`, // )+ patterns
+		`\*\)`, // )* patterns
+		`\+\+`, // ++ patterns
+		`\*\*`, // ** patterns
 	}
 	for _, dp := range dangerousPatterns {
 		if matched, _ := regexp.MatchString(dp, pattern); matched {

@@ -1,4 +1,4 @@
-# VKFS Changelog
+# AgentFS Changelog
 
 ## v0.3.0 (2026-04-04)
 
@@ -33,4 +33,4 @@
 - Config loading (YAML + env var interpolation)
 - VirtualFS core with in-memory PathTree
 - CLI commands: ls, stat, find
-- vkfs-admin init command
+- agentfs-admin init command

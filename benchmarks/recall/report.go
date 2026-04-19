@@ -46,9 +46,9 @@ func ParseSearchType(s string) (SearchType, error) {
 
 // SearchReport contains aggregated and per-query results for one search mode.
 type SearchReport struct {
-	NumQueries int                  `json:"num_queries"`
-	Aggregated map[string]float64   `json:"aggregated"`
-	PerQuery   []QueryReport        `json:"per_query"`
+	NumQueries int                `json:"num_queries"`
+	Aggregated map[string]float64 `json:"aggregated"`
+	PerQuery   []QueryReport      `json:"per_query"`
 }
 
 // QueryReport contains results for a single query.
@@ -62,17 +62,17 @@ type QueryReport struct {
 
 // Report is the full benchmark report.
 type Report struct {
-	Timestamp time.Time    `json:"timestamp"`
-	Dataset   string       `json:"dataset"`
-	NumDocs   int          `json:"num_docs"`
-	TopK      []int        `json:"top_k"`
+	Timestamp time.Time     `json:"timestamp"`
+	Dataset   string        `json:"dataset"`
+	NumDocs   int           `json:"num_docs"`
+	TopK      []int         `json:"top_k"`
 	Semantic  *SearchReport `json:"semantic,omitempty"`
 	Text      *SearchReport `json:"text,omitempty"`
 }
 
 // PrintSummary writes a human-readable summary to w.
 func (r *Report) PrintSummary(w io.Writer) {
-	fmt.Fprintf(w, "=== VKFS Recall Benchmark Report ===\n")
+	fmt.Fprintf(w, "=== AgentFS Recall Benchmark Report ===\n")
 	fmt.Fprintf(w, "Timestamp: %s\n", r.Timestamp.Format(time.RFC3339))
 	fmt.Fprintf(w, "Dataset:   %s (%d docs)\n", r.Dataset, r.NumDocs)
 	fmt.Fprintf(w, "Top-K:     %v\n\n", r.TopK)

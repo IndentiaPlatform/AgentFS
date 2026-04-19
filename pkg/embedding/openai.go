@@ -11,10 +11,10 @@ import (
 
 // OpenAIProvider implements EmbeddingProvider for OpenAI-compatible APIs
 type OpenAIProvider struct {
-	apiKey   string
-	model    string
-	baseURL  string
-	client   *http.Client
+	apiKey  string
+	model   string
+	baseURL string
+	client  *http.Client
 }
 
 // NewOpenAIProvider creates a new OpenAI embedding provider

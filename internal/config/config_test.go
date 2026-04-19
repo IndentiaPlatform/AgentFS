@@ -24,6 +24,7 @@ embedding:
   provider: ollama
   ollama:
     model: nomic-embed-text
+    dimension: 768
 `)
 
 	cfg, err := Load(path)
@@ -51,6 +52,7 @@ embedding:
   ollama:
     model: mxbai-embed-large
     base_url: "http://192.168.1.100:11434"
+    dimension: 1024
 `)
 
 	cfg, err := Load(path)
@@ -91,6 +93,7 @@ embedding:
   ollama:
     model: nomic-embed-text
     api_key: "${TEST_OLLAMA_KEY}"
+    dimension: 768
 `)
 
 	cfg, err := Load(path)
@@ -114,6 +117,7 @@ embedding:
   provider: ollama
   ollama:
     model: "${TEST_OLLAMA_MODEL}"
+    dimension: 768
 `)
 
 	cfg, err := Load(path)

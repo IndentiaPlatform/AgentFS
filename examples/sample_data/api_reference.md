@@ -22,5 +22,5 @@ Search for text pattern in files under a path.
 ### search <query> <path>
 Semantic search using vector similarity.
 
-### ingest <local-dir> <vkfs-path>
+### ingest <local-dir> <agentfs-path>
 Import local files into the virtual filesystem.

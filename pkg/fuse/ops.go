@@ -14,7 +14,7 @@ import (
 
 	fuselib "github.com/winfsp/cgofuse/fuse"
 
-	"gitlab.lvm.local/indentia/agentfs/pkg/vfs"
+	"github.com/IndentiaPlatform/AgentFS/pkg/vfs"
 )
 
 // debugFUSE toggles verbose op logging via AGENTFS_DEBUG_FUSE=1.
@@ -26,7 +26,7 @@ func dlog(format string, args ...interface{}) {
 	}
 }
 
-// normalize turns a FUSE path into the canonical VKFS form:
+// normalize turns a FUSE path into the canonical AgentFS form:
 //   - empty → "/"
 //   - trailing slashes stripped (except the root itself)
 //
@@ -143,11 +143,28 @@ func (f *AgentFuse) Readdir(path string, fill func(name string, stat *fuselib.St
 	for _, n := range nodes {
 		var st fuselib.Stat_t
 		fillStat(&st, n, nil)
+		// Prime the attr-cache with the same stat we hand to the kernel.
+		// `ls -l` and `find -ls` both follow Readdir with a per-entry
+		// Getattr; without this prime each one round-trips through the
+		// userspace handler. With it, those Getattrs become attrCache hits.
+		if f.attrs != nil {
+			childPath := joinPath(path, n.Name)
+			f.attrs.put(childPath, st)
+		}
 		if !fill(n.Name, &st, 0) {
 			break
 		}
 	}
 	return 0
+}
+
+// joinPath builds an absolute child path under a parent. Faster than
+// filepath.Join in this hot loop because we know both inputs are clean.
+func joinPath(parent, name string) string {
+	if parent == "/" {
+		return "/" + name
+	}
+	return parent + "/" + name
 }
 
 // Open opens a file for reading. The content is pre-fetched into a per-FH buffer.
@@ -459,7 +476,7 @@ func (f *AgentFuse) Chmod(path string, mode uint32) int {
 	return 0
 }
 
-// Chown is a no-op — VKFS is single-owner.
+// Chown is a no-op — AgentFS is single-owner.
 func (f *AgentFuse) Chown(path string, uid, gid uint32) int { return 0 }
 
 // Utimens updates atime/mtime.

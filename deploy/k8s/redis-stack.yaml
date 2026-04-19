@@ -1,4 +1,4 @@
-# Redis Stack — persistent hot store for VKFS.
+# Redis Stack — persistent hot store for AgentFS.
 # Provides RediSearch (vector HNSW + full-text) and RedisJSON.
 apiVersion: v1
 kind: Namespace

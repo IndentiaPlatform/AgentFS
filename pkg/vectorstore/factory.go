@@ -3,8 +3,8 @@ package vectorstore
 import (
 	"fmt"
 
-	"gitlab.lvm.local/indentia/agentfs/internal/config"
-	"gitlab.lvm.local/indentia/agentfs/pkg/vfs"
+	"github.com/IndentiaPlatform/AgentFS/internal/config"
+	"github.com/IndentiaPlatform/AgentFS/pkg/vfs"
 )
 
 // NewFromConfig creates a VectorStore based on the configuration.

@@ -1,4 +1,4 @@
-// Demo: VKFS with Zilliz Cloud backend + SiliconFlow embeddings
+// Demo: AgentFS with Zilliz Cloud backend + SiliconFlow embeddings
 //
 // Prerequisites:
 //   - Set ZILLIZ_API_KEY and SILICONFLOW_API_KEY env vars
@@ -16,10 +16,10 @@ import (
 	"fmt"
 	"os"
 
-	"gitlab.lvm.local/indentia/agentfs/internal/config"
-	"gitlab.lvm.local/indentia/agentfs/pkg/embedding"
-	"gitlab.lvm.local/indentia/agentfs/pkg/vectorstore"
-	"gitlab.lvm.local/indentia/agentfs/pkg/vfs"
+	"github.com/IndentiaPlatform/AgentFS/internal/config"
+	"github.com/IndentiaPlatform/AgentFS/pkg/embedding"
+	"github.com/IndentiaPlatform/AgentFS/pkg/vectorstore"
+	"github.com/IndentiaPlatform/AgentFS/pkg/vfs"
 )
 
 func main() {
@@ -51,7 +51,7 @@ func main() {
 	}
 
 	// ls /
-	fmt.Println("=== VKFS Zilliz Cloud Demo ===")
+	fmt.Println("=== AgentFS Zilliz Cloud Demo ===")
 
 	fmt.Println("--- ls / ---")
 	nodes, err := fs.Ls("/")
@@ -59,7 +59,7 @@ func main() {
 		fatal("ls", err)
 	}
 	if len(nodes) == 0 {
-		fmt.Println("  (empty - run agentfs-admin init and vkfs ingest)")
+		fmt.Println("  (empty - run agentfs-admin init and agentfs ingest)")
 	}
 	for _, n := range nodes {
 		if n.IsDir {

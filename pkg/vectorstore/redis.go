@@ -16,7 +16,7 @@ import (
 
 	"github.com/redis/go-redis/v9"
 
-	"gitlab.lvm.local/indentia/agentfs/pkg/vfs"
+	"github.com/IndentiaPlatform/AgentFS/pkg/vfs"
 )
 
 // DefaultKeyPrefix is the Redis keyspace root. Override via RedisConfig.Tenant
@@ -157,7 +157,7 @@ func (a *RedisAdapter) chunkKey(slug string, idx int) string {
 // lazyKey returns the Redis hash key for a lazy pointer.
 func (a *RedisAdapter) lazyKey(slug string) string { return a.keyLazy + slug }
 
-// KeyPrefix exposes the active prefix so the indexer can key vkfs:... correctly.
+// KeyPrefix exposes the active prefix so the indexer can key agentfs:... correctly.
 func (a *RedisAdapter) KeyPrefix() string { return a.keyPrefix }
 
 // ChangesStream exposes the change-stream key.
@@ -170,10 +170,10 @@ var _ vfs.VectorStore = (*RedisAdapter)(nil)
 
 // PathTree storage layout (since the multi-pod CAS fix):
 //
-//   agentfs:tree is a Redis HASH where every field is one filesystem path
-//   ("/", "/src", "/src/main.go", …) and the value is the JSON-encoded
-//   VirtualNode for that path. A reserved field treeMetaField holds tree-wide
-//   metadata (Version + Metadata map).
+//	agentfs:tree is a Redis HASH where every field is one filesystem path
+//	("/", "/src", "/src/main.go", …) and the value is the JSON-encoded
+//	VirtualNode for that path. A reserved field treeMetaField holds tree-wide
+//	metadata (Version + Metadata map).
 //
 // Why a HASH instead of one gzipped JSON blob: per-path mutations are now
 // single-op atomic (HSET / HDEL), so concurrent writes from multiple pods
@@ -367,9 +367,12 @@ func (a *RedisAdapter) readHashTree(ctx context.Context) (vfs.PathTree, error) {
 	}
 	return tree, nil
 }
+
 // UpsertChunks writes chunks in a single pipelined transaction per slug:
-//   HSET agentfs:chunk:<slug>:<idx> text=<…> chunk_index=<…> page_slug=<…> metadata=<json> embedding=<float32 blob>
-//   SADD agentfs:chunks:<slug> <idx>
+//
+//	HSET agentfs:chunk:<slug>:<idx> text=<…> chunk_index=<…> page_slug=<…> metadata=<json> embedding=<float32 blob>
+//	SADD agentfs:chunks:<slug> <idx>
+//
 // Chunks without embeddings are allowed — the indexer back-fills later.
 func (a *RedisAdapter) UpsertChunks(ctx context.Context, chunks []vfs.Chunk) error {
 	if len(chunks) == 0 {
@@ -499,6 +502,7 @@ func decodeFloat32Blob(data []byte) []float32 {
 	}
 	return out
 }
+
 // UpsertLazyPointer stores an S3-style external-content reference.
 func (a *RedisAdapter) UpsertLazyPointer(ctx context.Context, pointer vfs.LazyPointer) error {
 	if pointer.PageSlug == "" {
@@ -532,4 +536,5 @@ func (a *RedisAdapter) GetLazyPointer(ctx context.Context, pageSlug string) (*vf
 	}
 	return p, nil
 }
+
 // Search methods live in redis_search.go so the FT.SEARCH query syntax is centralised.

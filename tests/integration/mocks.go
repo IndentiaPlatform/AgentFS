@@ -1,3 +1,6 @@
+//go:build integration
+// +build integration
+
 package integration
 
 import (
@@ -5,8 +8,8 @@ import (
 	"errors"
 	"time"
 
-	"gitlab.lvm.local/indentia/agentfs/pkg/vectorstore"
-	"gitlab.lvm.local/indentia/agentfs/pkg/vfs"
+	"github.com/IndentiaPlatform/AgentFS/pkg/vectorstore"
+	"github.com/IndentiaPlatform/AgentFS/pkg/vfs"
 )
 
 // Mock implementations for testing

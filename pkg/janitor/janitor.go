@@ -36,6 +36,17 @@ type Config struct {
 	Interval time.Duration // wake-up cadence (default 60s)
 	LeaseTTL time.Duration // leader-lock TTL (default 90s)
 
+	// GCInterval gates how often `git gc` runs per repo. Loose-object cleanup
+	// is the single biggest win for `git checkout` / `git worktree add` on
+	// AgentFS: 1102 loose blobs are 1102 separate FUSE round-trips at checkout
+	// time, while one packfile is one mmap. Default 30m. Set to 0 to disable.
+	GCInterval time.Duration
+
+	// GCAggressive runs `git gc` (always) instead of `git gc --auto` (which
+	// only packs above gc.auto threshold, default 6700 loose objects).
+	// Recommended true for agent workspaces — they commit small things often.
+	GCAggressive bool
+
 	// Repos is the list of workspaces this janitor manages. Each entry is a
 	// filesystem path to a git repo (typically inside a mounted AgentFS).
 	Repos []RepoConfig
@@ -80,6 +91,11 @@ func New(cfg Config) (*Janitor, error) {
 	}
 	if cfg.LockKey == "" {
 		cfg.LockKey = "agentfs:janitor:leader"
+	}
+	if cfg.GCInterval < 0 {
+		cfg.GCInterval = 0
+	} else if cfg.GCInterval == 0 {
+		cfg.GCInterval = 30 * time.Minute
 	}
 	if cfg.Instance == "" {
 		buf := make([]byte, 6)
@@ -137,7 +153,55 @@ func (j *Janitor) tick(ctx context.Context) {
 		if err := j.processRepo(ctx, repo); err != nil {
 			log.Printf("janitor[%s] %s: %v", j.cfg.Instance, repo.Path, err)
 		}
+		if j.cfg.GCInterval > 0 {
+			if err := j.maybeGC(ctx, repo); err != nil {
+				log.Printf("janitor[%s] %s: gc: %v", j.cfg.Instance, repo.Path, err)
+			}
+		}
 	}
+}
+
+// maybeGC runs `git gc` on the repo iff GCInterval has elapsed since the last
+// successful run on this repo. Coordination is via a Redis key with TTL =
+// GCInterval, so multiple janitor replicas (or restarts of the same replica)
+// won't double-pack the same repo. The key is per-repo path, not per-pod, so
+// it's the workspace-level rate limiter.
+func (j *Janitor) maybeGC(ctx context.Context, r RepoConfig) error {
+	gcKey := "agentfs:janitor:gc:" + r.Path
+
+	// SetNX claims the slot for GCInterval. If another replica already ran gc
+	// recently, the key still exists and we skip.
+	ok, err := j.cfg.Redis.SetNX(ctx, gcKey, j.cfg.Instance+":"+time.Now().UTC().Format(time.RFC3339), j.cfg.GCInterval).Result()
+	if err != nil {
+		return fmt.Errorf("setnx gc key: %w", err)
+	}
+	if !ok {
+		return nil // recently gc'd by someone (us or another replica)
+	}
+
+	args := []string{"gc", "--quiet"}
+	if !j.cfg.GCAggressive {
+		args = append(args, "--auto")
+	}
+
+	start := time.Now()
+	if _, err := git(ctx, r.Path, args...); err != nil {
+		// Don't keep the rate-limit slot reserved if gc itself failed —
+		// drop it so the next tick can retry.
+		_ = j.cfg.Redis.Del(ctx, gcKey).Err()
+		return fmt.Errorf("git gc: %w", err)
+	}
+	log.Printf("janitor[%s] %s: gc done in %s (mode=%s)",
+		j.cfg.Instance, r.Path, time.Since(start).Round(time.Millisecond),
+		gcMode(j.cfg.GCAggressive))
+	return nil
+}
+
+func gcMode(aggressive bool) string {
+	if aggressive {
+		return "always"
+	}
+	return "--auto"
 }
 
 // acquireLock attempts to become the leader via SET NX EX.

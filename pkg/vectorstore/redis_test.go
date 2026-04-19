@@ -9,7 +9,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"gitlab.lvm.local/indentia/agentfs/pkg/vfs"
+	"github.com/IndentiaPlatform/AgentFS/pkg/vfs"
 )
 
 func newMiniRedisAdapter(t *testing.T) (*RedisAdapter, *miniredis.Miniredis) {
@@ -33,9 +33,9 @@ func TestRedisAdapter_PathTree_Roundtrip(t *testing.T) {
 	tree := vfs.PathTree{
 		Version: "v1",
 		Nodes: map[string]vfs.VirtualNode{
-			"/":        {Path: "/", Name: "/", IsDir: true},
-			"/a":       {Path: "/a", Name: "a", IsDir: true},
-			"/a/x.md":  {Path: "/a/x.md", Name: "x.md", Size: 42},
+			"/":       {Path: "/", Name: "/", IsDir: true},
+			"/a":      {Path: "/a", Name: "a", IsDir: true},
+			"/a/x.md": {Path: "/a/x.md", Name: "x.md", Size: 42},
 		},
 		Metadata: map[string]string{"embedding_model": "test-model"},
 	}

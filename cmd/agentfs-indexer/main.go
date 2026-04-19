@@ -15,8 +15,8 @@ import (
 
 	"github.com/redis/go-redis/v9"
 
-	"gitlab.lvm.local/indentia/agentfs/internal/config"
-	"gitlab.lvm.local/indentia/agentfs/pkg/indexer"
+	"github.com/IndentiaPlatform/AgentFS/internal/config"
+	"github.com/IndentiaPlatform/AgentFS/pkg/indexer"
 )
 
 func main() {

@@ -1,11 +1,11 @@
-# VKFS Examples
+# AgentFS Examples
 
 ## claude_agent_demo
 
-**AI Agent Demo** — Claude CLI uses VKFS commands to answer questions about a knowledge base.
+**AI Agent Demo** — Claude CLI uses AgentFS commands to answer questions about a knowledge base.
 
 ```bash
-# Default question: "How do I deploy VKFS to production?"
+# Default question: "How do I deploy AgentFS to production?"
 bash examples/claude_agent_demo/run.sh
 
 # Custom question
@@ -16,7 +16,7 @@ bash examples/claude_agent_demo/run.sh "How to configure for Chinese content?"
 What happens:
 1. Sets up isolated SQLite database + config
 2. Ingests sample data into `/docs`
-3. Launches Claude CLI with VKFS as available tools
+3. Launches Claude CLI with AgentFS as available tools
 4. Claude uses `ls`, `cat`, `grep`, `search` to research and answer
 
 Prerequisites: Claude CLI installed, `SILICONFLOW_API_KEY` set.

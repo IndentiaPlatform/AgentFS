@@ -4,11 +4,11 @@
 // trigram index. Designed to run as a goroutine inside agentfs-mount.
 //
 // Flow:
-//   1. Cold start — walk PathTree, HGETALL each file, write to SourceDir.
-//   2. Run `trigrep index <SourceDir>` once.
-//   3. Enter event loop — XREADGROUP on agentfs:changes.
-//   4. For each event: materialise/delete the file on disk, buffer a pending
-//      rebuild. When debounce window elapses or buffer cap hits, rebuild.
+//  1. Cold start — walk PathTree, HGETALL each file, write to SourceDir.
+//  2. Run `trigrep index <SourceDir>` once.
+//  3. Enter event loop — XREADGROUP on agentfs:changes.
+//  4. For each event: materialise/delete the file on disk, buffer a pending
+//     rebuild. When debounce window elapses or buffer cap hits, rebuild.
 //
 // The indexer never mutates Redis. Crash-safe via consumer-group: un-ACKed
 // events are re-delivered on restart.
@@ -30,7 +30,7 @@ import (
 
 	"github.com/redis/go-redis/v9"
 
-	"gitlab.lvm.local/indentia/agentfs/pkg/vfs"
+	"github.com/IndentiaPlatform/AgentFS/pkg/vfs"
 )
 
 // IndexerConfig drives an Indexer.

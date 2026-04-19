@@ -21,10 +21,10 @@ import (
 
 	"github.com/mark3labs/mcp-go/server"
 
-	"gitlab.lvm.local/indentia/agentfs/internal/config"
-	agentfsmcp "gitlab.lvm.local/indentia/agentfs/pkg/mcp"
-	"gitlab.lvm.local/indentia/agentfs/pkg/trigrep"
-	"gitlab.lvm.local/indentia/agentfs/pkg/vectorstore"
+	"github.com/IndentiaPlatform/AgentFS/internal/config"
+	agentfsmcp "github.com/IndentiaPlatform/AgentFS/pkg/mcp"
+	"github.com/IndentiaPlatform/AgentFS/pkg/trigrep"
+	"github.com/IndentiaPlatform/AgentFS/pkg/vectorstore"
 )
 
 func main() {

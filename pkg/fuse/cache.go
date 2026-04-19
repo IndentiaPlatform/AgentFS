@@ -9,7 +9,7 @@ import (
 
 	fuselib "github.com/winfsp/cgofuse/fuse"
 
-	"gitlab.lvm.local/indentia/agentfs/pkg/vfs"
+	"github.com/IndentiaPlatform/AgentFS/pkg/vfs"
 )
 
 // attrCache serves Getattr from a per-mount in-memory cache, avoiding a Redis
@@ -24,6 +24,13 @@ type attrCache struct {
 	mu      sync.RWMutex
 	entries map[string]attrCacheEntry
 }
+
+// shortNegativeTTL caps how long we cache an ENOENT for paths that match
+// transient lock-file patterns. Git probes `.git/index.lock` constantly; a
+// 50ms cache window collapses tens of probes per second into one Redis
+// round-trip while still expiring fast enough that a real lock acquisition
+// is observed within the next git op.
+const shortNegativeTTL = 50 * time.Millisecond
 
 type attrCacheEntry struct {
 	stat     fuselib.Stat_t
@@ -62,9 +69,33 @@ func (c *attrCache) put(path string, stat fuselib.Stat_t) {
 }
 
 func (c *attrCache) putNegative(path string) {
+	ttl := c.ttl
+	if isProbeLockPath(path) {
+		// Lock-file probes get a much shorter window — still beats a Redis
+		// RTT per probe, but the cache flushes well before any reasonable
+		// lock acquire would matter.
+		ttl = shortNegativeTTL
+	}
 	c.mu.Lock()
-	c.entries[path] = attrCacheEntry{expires: time.Now().Add(c.ttl), negative: true}
+	c.entries[path] = attrCacheEntry{expires: time.Now().Add(ttl), negative: true}
 	c.mu.Unlock()
+}
+
+// isProbeLockPath reports whether path matches a transient sentinel that
+// gets stat()'d in tight loops (git's index.lock probe is the canonical
+// case — agents running `git status` after every edit hit this thousands
+// of times per minute). Caching ENOENT for ~50ms collapses the probe storm
+// without delaying real lock acquisition observably.
+func isProbeLockPath(path string) bool {
+	switch {
+	case len(path) >= 5 && path[len(path)-5:] == ".lock":
+		return true
+	case len(path) >= 4 && path[len(path)-4:] == ".swp":
+		return true
+	case len(path) >= 1 && path[len(path)-1] == '~':
+		return true
+	}
+	return false
 }
 
 // invalidate drops a single path. Used after local mutations that change attrs.

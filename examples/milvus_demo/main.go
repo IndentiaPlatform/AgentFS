@@ -1,12 +1,13 @@
-// Demo: VKFS with Milvus Cloud (gRPC) + SiliconFlow embeddings
+// Demo: AgentFS with Milvus Cloud (gRPC) + SiliconFlow embeddings
 //
 // Prerequisites:
 //   - Milvus Cloud instance (e.g. Zilliz Cloud Dedicated, or any cloud Milvus with gRPC)
 //   - Set MILVUS_ENDPOINT, MILVUS_API_KEY, SILICONFLOW_API_KEY env vars
 //
 // Zilliz Cloud Dedicated example:
-//   endpoint format: "in03-xxxxx.aws-us-east-1.cloud.zilliz.com:19530"
-//   (Dedicated instances expose gRPC port 19530, Serverless does not)
+//
+//	endpoint format: "in03-xxxxx.aws-us-east-1.cloud.zilliz.com:19530"
+//	(Dedicated instances expose gRPC port 19530, Serverless does not)
 //
 // Usage:
 //
@@ -22,9 +23,9 @@ import (
 	"os"
 	"time"
 
-	"gitlab.lvm.local/indentia/agentfs/pkg/embedding"
-	"gitlab.lvm.local/indentia/agentfs/pkg/vectorstore"
-	"gitlab.lvm.local/indentia/agentfs/pkg/vfs"
+	"github.com/IndentiaPlatform/AgentFS/pkg/embedding"
+	"github.com/IndentiaPlatform/AgentFS/pkg/vectorstore"
+	"github.com/IndentiaPlatform/AgentFS/pkg/vfs"
 )
 
 func main() {
@@ -48,7 +49,7 @@ func main() {
 		os.Exit(1)
 	}
 
-	fmt.Println("=== VKFS Milvus Cloud Demo ===")
+	fmt.Println("=== AgentFS Milvus Cloud Demo ===")
 	fmt.Printf("Endpoint:   %s\n", milvusEndpoint)
 	fmt.Printf("Collection: %s\n\n", collection)
 

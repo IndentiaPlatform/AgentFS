@@ -5,9 +5,9 @@ import (
 	"encoding/json"
 	"fmt"
 
+	"github.com/IndentiaPlatform/AgentFS/pkg/vfs"
 	"github.com/milvus-io/milvus-sdk-go/v2/client"
 	"github.com/milvus-io/milvus-sdk-go/v2/entity"
-	"gitlab.lvm.local/indentia/agentfs/pkg/vfs"
 )
 
 // ZillizAdapter implements VectorStore interface for Zilliz Cloud (Milvus)

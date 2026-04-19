@@ -8,7 +8,7 @@ import (
 	"sync"
 	"testing"
 
-	"gitlab.lvm.local/indentia/agentfs/pkg/vfs"
+	"github.com/IndentiaPlatform/AgentFS/pkg/vfs"
 )
 
 // BenchmarkChangeEventBaseline is the original allocation profile: a fresh

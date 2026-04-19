@@ -20,7 +20,7 @@ const (
 type FileRecord struct {
 	Slug    string            `json:"slug"`
 	Type    NodeType          `json:"type"`
-	Mode    uint32            `json:"mode"`     // POSIX mode bits
+	Mode    uint32            `json:"mode"` // POSIX mode bits
 	Size    int64             `json:"size"`
 	Mtime   time.Time         `json:"mtime"`
 	Atime   time.Time         `json:"atime"`
@@ -33,7 +33,7 @@ type FileRecord struct {
 // ChangeEvent is what the FUSE/write-path emits on the change stream.
 // Consumers (Cortex indexer, future replicators) debounce and coalesce by slug.
 type ChangeEvent struct {
-	Op       string    `json:"op"`                  // "write" | "delete" | "rename" | "chmod" | "utimens" | "mkdir" | "rmdir" | "symlink"
+	Op       string    `json:"op"` // "write" | "delete" | "rename" | "chmod" | "utimens" | "mkdir" | "rmdir" | "symlink"
 	Slug     string    `json:"slug"`
 	PrevSlug string    `json:"prev_slug,omitempty"` // for rename
 	Type     NodeType  `json:"type,omitempty"`

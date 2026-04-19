@@ -8,10 +8,10 @@ import (
 	"strings"
 	"time"
 
-	"gitlab.lvm.local/indentia/agentfs/internal/config"
-	"gitlab.lvm.local/indentia/agentfs/pkg/embedding"
-	"gitlab.lvm.local/indentia/agentfs/pkg/vectorstore"
-	"gitlab.lvm.local/indentia/agentfs/pkg/vfs"
+	"github.com/IndentiaPlatform/AgentFS/internal/config"
+	"github.com/IndentiaPlatform/AgentFS/pkg/embedding"
+	"github.com/IndentiaPlatform/AgentFS/pkg/vectorstore"
+	"github.com/IndentiaPlatform/AgentFS/pkg/vfs"
 )
 
 // BenchmarkConfig configures the recall benchmark.
@@ -22,7 +22,7 @@ type BenchmarkConfig struct {
 	Search  SearchType
 }
 
-// Benchmark runs recall accuracy tests against a VKFS instance.
+// Benchmark runs recall accuracy tests against a AgentFS instance.
 type Benchmark struct {
 	cfg     BenchmarkConfig
 	corpus  []CorpusDoc
@@ -57,7 +57,7 @@ func NewBenchmark(cfg BenchmarkConfig) (*Benchmark, error) {
 // Run executes the benchmark and returns a report.
 func (b *Benchmark) Run(ctx context.Context) (*Report, error) {
 	// Create temp dir for corpus files and SQLite DB
-	tmpDir, err := os.MkdirTemp("", "vkfs-bench-*")
+	tmpDir, err := os.MkdirTemp("", "agentfs-bench-*")
 	if err != nil {
 		return nil, fmt.Errorf("create temp dir: %w", err)
 	}
@@ -81,7 +81,7 @@ func (b *Benchmark) Run(ctx context.Context) (*Report, error) {
 
 	// Override SQLite path to use temp dir
 	benchCfg := *b.cfg.Config
-	benchCfg.VectorStore.SQLite.Path = filepath.Join(tmpDir, "vkfs.db")
+	benchCfg.VectorStore.SQLite.Path = filepath.Join(tmpDir, "agentfs.db")
 
 	// Create embedding provider
 	embedder, err := embedding.NewFromConfig(&benchCfg)
@@ -193,7 +193,7 @@ func (b *Benchmark) runQueries(retrieve retriever) (*SearchReport, error) {
 			Query:        q.Query,
 			RelevantIDs:  q.RelevantDocIDs,
 			RetrievedIDs: retrieved,
-			Metrics:      ComputeQueryMetrics(QueryResult{
+			Metrics: ComputeQueryMetrics(QueryResult{
 				QueryID:      q.QueryID,
 				RetrievedIDs: retrieved,
 				RelevantIDs:  q.RelevantDocIDs,
@@ -234,7 +234,7 @@ func extractDocIDsFromPaths(results []vfs.GrepResult, prefix string) []string {
 	return ids
 }
 
-// pathToDocID converts a VKFS path like "/docs/doc-001.txt" to doc ID "doc-001".
+// pathToDocID converts a AgentFS path like "/docs/doc-001.txt" to doc ID "doc-001".
 func pathToDocID(path, prefix string) string {
 	if !strings.HasPrefix(path, prefix) {
 		return ""

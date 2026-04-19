@@ -1,6 +1,6 @@
-# VKFS Project
+# AgentFS Project
 
-Welcome to the VKFS project. This is a virtual knowledge file system
+Welcome to the AgentFS project. This is a virtual knowledge file system
 that provides Unix-like filesystem commands over vector databases.
 
 ## Features
@@ -12,5 +12,5 @@ that provides Unix-like filesystem commands over vector databases.
 
 ## Getting Started
 
-Install VKFS and run `agentfs-admin init` to set up your knowledge base.
-Then use `vkfs ingest <dir> <path>` to import files.
+Install AgentFS and run `agentfs-admin init` to set up your knowledge base.
+Then use `agentfs ingest <dir> <path>` to import files.

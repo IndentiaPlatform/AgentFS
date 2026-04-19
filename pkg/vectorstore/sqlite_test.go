@@ -11,7 +11,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"gitlab.lvm.local/indentia/agentfs/pkg/vfs"
+	"github.com/IndentiaPlatform/AgentFS/pkg/vfs"
 )
 
 func newTestSQLiteAdapter(t *testing.T) *SQLiteAdapter {
@@ -34,8 +34,8 @@ func TestSQLite_UpsertGetPathTree(t *testing.T) {
 
 	tree := vfs.PathTree{
 		Nodes: map[string]vfs.VirtualNode{
-			"/": {Path: "/", Name: "/", IsDir: true},
-			"/docs": {Path: "/docs", Name: "docs", IsDir: true},
+			"/":               {Path: "/", Name: "/", IsDir: true},
+			"/docs":           {Path: "/docs", Name: "docs", IsDir: true},
 			"/docs/readme.md": {Path: "/docs/readme.md", Name: "readme.md", IsDir: false, Size: 42},
 		},
 		Version: "1.0",

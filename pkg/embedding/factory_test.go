@@ -3,7 +3,7 @@ package embedding
 import (
 	"testing"
 
-	"gitlab.lvm.local/indentia/agentfs/internal/config"
+	"github.com/IndentiaPlatform/AgentFS/internal/config"
 )
 
 func TestNewFromConfig_Ollama(t *testing.T) {

@@ -1,4 +1,4 @@
-# agentfs-indexer — consumes the Redis change-stream and pushes writes to Cortex.
+# agentfs-indexer consumes the Redis change-stream and pushes writes to Cortex.
 # Horizontally scalable via consumer-group fan-out.
 apiVersion: v1
 kind: ConfigMap
@@ -30,7 +30,7 @@ metadata:
   namespace: agentfs
 type: Opaque
 stringData:
-  # Populate from your secrets manager (BWS): bws secret get <id>
+  # Replace with a real value or wire this Secret up to your own secret manager.
   CORTEX_API_KEY: "REPLACE_ME"
 ---
 apiVersion: apps/v1
@@ -50,7 +50,7 @@ spec:
     spec:
       containers:
         - name: indexer
-          image: quay.lvm.local/lvmit/agentfs:latest
+          image: ghcr.io/indentiaplatform/agentfs:latest
           command: ["/usr/local/bin/agentfs-indexer", "--config", "/etc/agentfs/config.yaml"]
           envFrom:
             - secretRef:

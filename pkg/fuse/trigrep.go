@@ -18,7 +18,7 @@ import (
 
 	fuselib "github.com/winfsp/cgofuse/fuse"
 
-	"gitlab.lvm.local/indentia/agentfs/pkg/trigrep"
+	"github.com/IndentiaPlatform/AgentFS/pkg/trigrep"
 )
 
 // trigrepPrefix is the reserved virtual namespace. Any path starting here is
@@ -34,15 +34,15 @@ type TrigrepConfig struct {
 // the trigrep CLI and caches results per query for a short TTL. Results are
 // also invalidated whenever the indexer completes a rebuild.
 type TrigrepHandler struct {
-	idx     *trigrep.Indexer
+	idx      *trigrep.Indexer
 	cacheTTL time.Duration
 
 	mu      sync.Mutex
 	results map[string]*cachedTrigrepResult
 
 	// match-file rendering cache: key = "<query>\x00<relpath>"
-	fileMu    sync.Mutex
-	files     map[string]*cachedTrigrepFile
+	fileMu sync.Mutex
+	files  map[string]*cachedTrigrepFile
 }
 
 type cachedTrigrepResult struct {
@@ -86,9 +86,10 @@ func isTrigrepPath(p string) bool {
 }
 
 // parseTrigrepPath decomposes a path into (query, rel) components.
-//   /.trigrep                    → ("", "", root=true)
-//   /.trigrep/<q>                → (q, "", root=false)
-//   /.trigrep/<q>/<relpath>      → (q, <relpath>, root=false)
+//
+//	/.trigrep                    → ("", "", root=true)
+//	/.trigrep/<q>                → (q, "", root=false)
+//	/.trigrep/<q>/<relpath>      → (q, <relpath>, root=false)
 func parseTrigrepPath(p string) (query, rel string, root bool) {
 	rest := strings.TrimPrefix(p, trigrepPrefix)
 	rest = strings.TrimPrefix(rest, "/")

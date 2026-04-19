@@ -1,13 +1,14 @@
 //go:build fuse
 // +build fuse
 
-// agentfs-mount mounts a VKFS backed by Redis at the given mountpoint.
+// agentfs-mount mounts a AgentFS backed by Redis at the given mountpoint.
 //
 // Build:  go build -tags=fuse ./cmd/agentfs-mount
 // Run:    agentfs-mount --config ~/.agentfs/config.yaml /mnt/agentfs
 //
 // Extra FUSE options can be passed after `--`, e.g.:
-//   agentfs-mount /mnt/agentfs -- -o allow_other -o auto_unmount
+//
+//	agentfs-mount /mnt/agentfs -- -o allow_other -o auto_unmount
 package main
 
 import (
@@ -23,12 +24,12 @@ import (
 
 	fuselib "github.com/winfsp/cgofuse/fuse"
 
-	"gitlab.lvm.local/indentia/agentfs/internal/config"
-	"gitlab.lvm.local/indentia/agentfs/pkg/embedding"
-	vkfuse "gitlab.lvm.local/indentia/agentfs/pkg/fuse"
-	"gitlab.lvm.local/indentia/agentfs/pkg/trigrep"
-	"gitlab.lvm.local/indentia/agentfs/pkg/vectorstore"
-	"gitlab.lvm.local/indentia/agentfs/pkg/vfs"
+	"github.com/IndentiaPlatform/AgentFS/internal/config"
+	"github.com/IndentiaPlatform/AgentFS/pkg/embedding"
+	vkfuse "github.com/IndentiaPlatform/AgentFS/pkg/fuse"
+	"github.com/IndentiaPlatform/AgentFS/pkg/trigrep"
+	"github.com/IndentiaPlatform/AgentFS/pkg/vectorstore"
+	"github.com/IndentiaPlatform/AgentFS/pkg/vfs"
 )
 
 // podOriginID returns a process-unique identifier stamped onto every
@@ -140,6 +141,24 @@ func main() {
 				log.Printf("trigrep indexer exited: %v", err)
 			}
 		}()
+	}
+
+	// Background prefetch of frequently-read read-mostly files into the local
+	// cache. The default if the user enabled CacheDir is to warm git pack files
+	// — they account for the first-read latency on `git status` after mount.
+	if cfg.FUSE.CacheDir != "" {
+		patterns := cfg.FUSE.PrefetchGlobs
+		if len(patterns) == 0 {
+			// Default: every file git touches on a cold `git status` /
+			// `git worktree add`. The pack files are the bulk of bytes;
+			// HEAD/index/packed-refs are the latency-sensitive small ones.
+			patterns = []string{
+				"*.pack", "*.idx", "*.rev",
+				".git/objects/pack",
+				".git/HEAD", ".git/index", ".git/packed-refs", ".git/config",
+			}
+		}
+		agentfs.Prefetch(patterns)
 	}
 
 	// Cross-pod sync: tail agentfs:changes, reload PathTree on remote events,

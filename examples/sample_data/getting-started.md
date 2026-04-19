@@ -2,26 +2,26 @@
 
 ## Installation
 
-VKFS can be installed from source or downloaded as a pre-built binary.
+AgentFS can be installed from source or downloaded as a pre-built binary.
 
 ### From Source
 
 ```bash
-git clone https://github.com/ZeroZ-lab/vkfs.git
-cd vkfs
+git clone https://github.com/IndentiaPlatform/AgentFS.git
+cd agentfs
 make build
 ```
 
 ### Using Go Install
 
 ```bash
-go install github.com/ZeroZ-lab/vkfs/cmd/vkfs@latest
-go install github.com/ZeroZ-lab/vkfs/cmd/agentfs-admin@latest
+go install github.com/IndentiaPlatform/AgentFS/cmd/agentfs@latest
+go install github.com/IndentiaPlatform/AgentFS/cmd/agentfs-admin@latest
 ```
 
 ## Configuration
 
-Create a configuration file at `~/.agentfs/config.yaml`. VKFS supports multiple
+Create a configuration file at `~/.agentfs/config.yaml`. AgentFS supports multiple
 vector store backends and embedding providers.
 
 ### Local Development (SQLite)
@@ -32,7 +32,7 @@ The simplest setup uses SQLite with no external services:
 vectorstore:
   backend: sqlite
   sqlite:
-    path: "~/.agentfs/vkfs.db"
+    path: "~/.agentfs/agentfs.db"
 
 embedding:
   provider: siliconflow
@@ -75,15 +75,15 @@ agentfs-admin init
 2. Ingest your first documents:
 
 ```bash
-vkfs ingest ./my-docs /docs
+agentfs ingest ./my-docs /docs
 ```
 
 3. Explore the virtual filesystem:
 
 ```bash
-vkfs ls /docs
-vkfs cat /docs/getting-started.md
-vkfs search "how to install" /docs
+agentfs ls /docs
+agentfs cat /docs/getting-started.md
+agentfs search "how to install" /docs
 ```
 
 ## Next Steps

@@ -1,11 +1,11 @@
 // Package indexer consumes agentfs change events and pushes them to Cortex.
 //
 // Flow:
-//   1. XREADGROUP BLOCK 0 STREAMS agentfs:changes > — consumer-group read.
-//   2. Per event: HGETALL agentfs:file:<slug> to load current content.
-//   3. Debounce within a window per slug to coalesce rapid writes.
-//   4. POST /api/ingest/corpus/text to Cortex.
-//   5. XACK after 2xx; leave pending on network/5xx (retried by consumer semantics).
+//  1. XREADGROUP BLOCK 0 STREAMS agentfs:changes > — consumer-group read.
+//  2. Per event: HGETALL agentfs:file:<slug> to load current content.
+//  3. Debounce within a window per slug to coalesce rapid writes.
+//  4. POST /api/ingest/corpus/text to Cortex.
+//  5. XACK after 2xx; leave pending on network/5xx (retried by consumer semantics).
 package indexer
 
 import (
@@ -24,7 +24,7 @@ import (
 
 	"github.com/redis/go-redis/v9"
 
-	"gitlab.lvm.local/indentia/agentfs/pkg/vfs"
+	"github.com/IndentiaPlatform/AgentFS/pkg/vfs"
 )
 
 // DefaultGroup is the consumer-group name Cortex-bound indexers use by default.

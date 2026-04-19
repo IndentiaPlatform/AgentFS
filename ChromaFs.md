@@ -272,9 +272,9 @@ collection.get(where={
 
 ---
 
-## 12. Comparison: ChromaFs vs VKFS
+## 12. Comparison: ChromaFs vs AgentFS
 
-| Aspect | ChromaFs (Mintlify) | VKFS |
+| Aspect | ChromaFs (Mintlify) | AgentFS |
 |--------|---------------------|------|
 | **Language** | TypeScript | Go |
 | **Shell runtime** | just-bash (TS reimplementation) | Native CLI (cobra) |
@@ -309,4 +309,4 @@ collection.get(where={
 - **Blog post**: [How we built a virtual filesystem for our Assistant](https://www.mintlify.com/blog/how-we-built-a-virtual-filesystem-for-our-assistant)
 - **Chroma filtering docs**: [Filtering with Where — Set and String Operators](https://docs.trychroma.com/cloud/search-api/filtering#set-and-string-operators)
 - **just-bash**: Vercel Labs' TypeScript bash reimplementation (pluggable `IFileSystem` interface)
-- **VKFS repo**: [github.com/ZeroZ-lab/vkfs](https://github.com/ZeroZ-lab/vkfs)
+- **AgentFS repo**: [github.com/IndentiaPlatform/AgentFS](https://github.com/IndentiaPlatform/AgentFS)

@@ -6,7 +6,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"gitlab.lvm.local/indentia/agentfs/pkg/vfs"
+	"github.com/IndentiaPlatform/AgentFS/pkg/vfs"
 )
 
 // TestChunkIntegrity verifies chunk validation logic in isolation
@@ -145,7 +145,7 @@ vectorstore:
   zilliz:
     endpoint: "https://example.zilliz.com"
     api_key: "key"
-    collection: "vkfs"
+    collection: "agentfs"
 embedding:
   provider: xyz
 `

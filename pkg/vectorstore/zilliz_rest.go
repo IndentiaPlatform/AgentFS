@@ -10,17 +10,17 @@ import (
 	"strings"
 	"time"
 
-	"gitlab.lvm.local/indentia/agentfs/pkg/vfs"
+	"github.com/IndentiaPlatform/AgentFS/pkg/vfs"
 )
 
 // ZillizRESTAdapter implements VectorStore using Zilliz Cloud REST API (v2).
 // Required for Zilliz Serverless instances where gRPC is unavailable.
 type ZillizRESTAdapter struct {
-	endpoint    string
-	apiKey      string
-	collection  string
-	dimension   int
-	client      *http.Client
+	endpoint   string
+	apiKey     string
+	collection string
+	dimension  int
+	client     *http.Client
 }
 
 // ZillizRESTConfig holds configuration for the REST-based Zilliz adapter

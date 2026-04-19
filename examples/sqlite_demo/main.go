@@ -1,6 +1,6 @@
-// Demo: VKFS end-to-end with SQLite backend (zero external dependencies)
+// Demo: AgentFS end-to-end with SQLite backend (zero external dependencies)
 //
-// This example shows the complete VKFS workflow:
+// This example shows the complete AgentFS workflow:
 // 1. Create a VirtualFS with SQLite backend
 // 2. Initialize with an empty PathTree
 // 3. Ingest sample files
@@ -19,8 +19,8 @@ import (
 	"strings"
 	"time"
 
-	"gitlab.lvm.local/indentia/agentfs/pkg/vectorstore"
-	"gitlab.lvm.local/indentia/agentfs/pkg/vfs"
+	"github.com/IndentiaPlatform/AgentFS/pkg/vectorstore"
+	"github.com/IndentiaPlatform/AgentFS/pkg/vfs"
 )
 
 // mockEmbedder returns deterministic fake embeddings for demo purposes.
@@ -57,14 +57,14 @@ func main() {
 	ctx := context.Background()
 
 	// 1. Create temporary SQLite database
-	tmpDir, err := os.MkdirTemp("", "vkfs-demo-*")
+	tmpDir, err := os.MkdirTemp("", "agentfs-demo-*")
 	if err != nil {
 		fatal("create temp dir", err)
 	}
 	defer os.RemoveAll(tmpDir)
 
-	dbPath := filepath.Join(tmpDir, "vkfs.db")
-	fmt.Printf("=== VKFS SQLite Demo ===\n")
+	dbPath := filepath.Join(tmpDir, "agentfs.db")
+	fmt.Printf("=== AgentFS SQLite Demo ===\n")
 	fmt.Printf("Database: %s\n\n", dbPath)
 
 	// 2. Create adapters
@@ -105,7 +105,7 @@ func main() {
 	if err := fs.Init(ctx); err != nil {
 		fatal("init filesystem", err)
 	}
-	fmt.Println("Initialized empty VKFS")
+	fmt.Println("Initialized empty AgentFS")
 
 	// 4. Ingest sample files (use the examples/sample_data/ directory)
 	sampleDir := filepath.Join("examples", "sample_data")

@@ -11,21 +11,21 @@ COPY . .
 RUN make build
 
 FROM alpine:3.19
-COPY --from=builder /app/bin/vkfs /usr/local/bin/
+COPY --from=builder /app/bin/agentfs /usr/local/bin/
 COPY --from=builder /app/bin/agentfs-admin /usr/local/bin/
-ENTRYPOINT ["vkfs"]
+ENTRYPOINT ["agentfs"]
 ```
 
 ### Run
 
 ```bash
-docker build -t vkfs .
-docker run -v ~/.vkfs:/root/.vkfs vkfs ls /
+docker build -t agentfs .
+docker run -v ~/.agentfs:/root/.agentfs agentfs ls /
 ```
 
 ## Kubernetes Deployment
 
-For production workloads, deploy VKFS as a sidecar or API server alongside
+For production workloads, deploy AgentFS as a sidecar or API server alongside
 your AI agent service.
 
 ### ConfigMap
@@ -54,7 +54,7 @@ data:
 apiVersion: v1
 kind: Secret
 metadata:
-  name: vkfs-secrets
+  name: agentfs-secrets
 type: Opaque
 stringData:
   ZILLIZ_API_KEY: "your-zilliz-key"
@@ -72,23 +72,23 @@ spec:
   replicas: 1
   selector:
     matchLabels:
-      app: vkfs
+      app: agentfs
   template:
     metadata:
       labels:
-        app: vkfs
+        app: agentfs
     spec:
       containers:
       - name: agentfs
-        image: vkfs:latest
-        command: ["vkfs"]
+        image: agentfs:latest
+        command: ["agentfs"]
         args: ["search", "deployment guide", "/docs"]
         envFrom:
         - secretRef:
-            name: vkfs-secrets
+            name: agentfs-secrets
         volumeMounts:
         - name: config
-          mountPath: /root/.vkfs
+          mountPath: /root/.agentfs
       volumes:
       - name: config
         configMap:

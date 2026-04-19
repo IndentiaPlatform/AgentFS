@@ -13,7 +13,6 @@ import (
 // VectorStore does not implement MutableStore (e.g. SQLite/Zilliz adapters).
 var ErrMutableNotSupported = errors.New("mutable filesystem operations require a MutableStore backend (use vectorstore.backend=redis)")
 
-
 // mutableStore returns the backend as a MutableStore or ErrMutableNotSupported.
 func (fs *VirtualFS) mutableStore() (MutableStore, error) {
 	m, ok := fs.vectorStore.(MutableStore)
@@ -34,6 +33,39 @@ func isBinary(content []byte) bool {
 		if content[i] == 0 {
 			return true
 		}
+	}
+	return false
+}
+
+// unindexableExts catches files whose contents are never useful to chunk for
+// vector or text search: pack archives, compiled artefacts, media. Skipping
+// chunking for these paths removes the per-write `KEYS agentfs:chunks:<slug>`
+// sweep + `UpsertChunks` call, which is pure overhead at git-checkout time
+// (1102 objects × 5 Redis ops each was the worktree-add bottleneck).
+var unindexableExts = map[string]struct{}{
+	".pack": {}, ".idx": {}, ".rev": {}, ".bin": {},
+	".o": {}, ".a": {}, ".so": {}, ".dylib": {}, ".dll": {},
+	".jar": {}, ".class": {}, ".wasm": {},
+	".png": {}, ".jpg": {}, ".jpeg": {}, ".gif": {}, ".webp": {}, ".ico": {},
+	".pdf": {},
+	".zip": {}, ".gz": {}, ".tar": {}, ".tgz": {}, ".bz2": {}, ".xz": {}, ".zst": {},
+	".mp3": {}, ".mp4": {}, ".webm": {}, ".mov": {},
+	".woff": {}, ".woff2": {}, ".ttf": {}, ".otf": {},
+}
+
+// isUnindexablePath reports whether the slug should bypass chunking
+// regardless of its content. Currently: anything under `.git/` plus a small
+// extension blocklist. Extending this list is the cheapest write-throughput
+// optimisation we have.
+func isUnindexablePath(path string) bool {
+	// `.git/` anywhere — covers .git/objects/<aa>/<rest>, .git/index, refs, etc.
+	// At git-checkout time these account for >95% of writes.
+	if strings.Contains(path, "/.git/") || strings.HasPrefix(path, "/.git/") || path == "/.git" {
+		return true
+	}
+	ext := strings.ToLower(filepath.Ext(path))
+	if _, ok := unindexableExts[ext]; ok {
+		return true
 	}
 	return false
 }
@@ -75,16 +107,28 @@ func (fs *VirtualFS) Put(ctx context.Context, path string, content []byte, mode 
 		return fmt.Errorf("Put: persist file: %w", err)
 	}
 
-	// Rebuild the chunk index (delete-then-insert keeps slugs consistent after truncation).
-	if err := fs.vectorStore.DeleteChunksByPage(ctx, path); err != nil {
-		return fmt.Errorf("Put: clear chunks: %w", err)
-	}
-	if !isBinary(content) && len(content) > 0 {
+	// Chunk index maintenance — skipped entirely for paths whose contents
+	// are never queried via text/vector search (`.git/**`, packs, binaries,
+	// media). For those paths we also skip the `KEYS agentfs:chunks:<slug>`
+	// sweep that DeleteChunksByPage runs, which is the single biggest write
+	// hotspot during `git checkout`.
+	skipChunks := isUnindexablePath(path) || isBinary(content) || len(content) == 0
+	if !skipChunks {
+		if err := fs.vectorStore.DeleteChunksByPage(ctx, path); err != nil {
+			return fmt.Errorf("Put: clear chunks: %w", err)
+		}
 		chunks := SplitFile(path, content, 0)
 		if len(chunks) > 0 {
 			if err := fs.vectorStore.UpsertChunks(ctx, chunks); err != nil {
 				return fmt.Errorf("Put: write chunks: %w", err)
 			}
+		}
+	} else if !isUnindexablePath(path) {
+		// Binary-by-content (NUL byte) or empty file but indexable extension —
+		// still need to clear stale chunks from a prior text-write to the
+		// same slug.
+		if err := fs.vectorStore.DeleteChunksByPage(ctx, path); err != nil {
+			return fmt.Errorf("Put: clear chunks: %w", err)
 		}
 	}
 

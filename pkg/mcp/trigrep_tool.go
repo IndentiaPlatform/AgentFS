@@ -22,7 +22,7 @@ import (
 	"github.com/mark3labs/mcp-go/mcp"
 	"github.com/mark3labs/mcp-go/server"
 
-	"gitlab.lvm.local/indentia/agentfs/pkg/trigrep"
+	"github.com/IndentiaPlatform/AgentFS/pkg/trigrep"
 )
 
 // TrigrepTool wires `agentfs_regex_search` into an MCP server and shares the

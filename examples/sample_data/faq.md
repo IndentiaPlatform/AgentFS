@@ -2,17 +2,17 @@
 
 ## General
 
-**Q: What is VKFS?**
-A: VKFS (IndentiaAgentFS — agent-scale virtual filesystem) provides Unix-like filesystem commands
+**Q: What is AgentFS?**
+A: AgentFS (IndentiaAgentFS — agent-scale virtual filesystem) provides Unix-like filesystem commands
 over vector databases. It lets AI agents navigate and search knowledge bases
 using familiar commands like ls, cat, grep, and search.
 
-**Q: Who is VKFS for?**
-A: VKFS is designed for developers building AI agents and RAG (Retrieval
+**Q: Who is AgentFS for?**
+A: AgentFS is designed for developers building AI agents and RAG (Retrieval
 Augmented Generation) systems that need to navigate large document collections.
 
-**Q: Is VKFS a real filesystem?**
-A: No. VKFS is a virtual filesystem that maps vector database content to
+**Q: Is AgentFS a real filesystem?**
+A: No. AgentFS is a virtual filesystem that maps vector database content to
 filesystem-like paths. Files are stored as chunks with embeddings, not as
 traditional files on disk.
 
@@ -23,11 +23,11 @@ A: Use SQLite for local development and testing. Use Zilliz Cloud Serverless
 for production with minimal ops. Use Milvus Cloud Dedicated for
 latency-sensitive production workloads.
 
-**Q: Can I use VKFS offline?**
+**Q: Can I use AgentFS offline?**
 A: Yes, with the SQLite backend and a local embedding provider. You can also
-pre-compute embeddings and use VKFS in read-only mode.
+pre-compute embeddings and use AgentFS in read-only mode.
 
-**Q: Does VKFS support Qdrant?**
+**Q: Does AgentFS support Qdrant?**
 A: Qdrant support is planned but not yet implemented. Contributions welcome.
 
 ## Embeddings
@@ -42,7 +42,7 @@ A: Yes. Implement the `EmbeddingProvider` interface with `Embed`,
 `EmbedBatch`, and `Dimension` methods. Register it in the factory.
 
 **Q: What happens if embedding dimensions don't match?**
-A: VKFS auto-detects the dimension from the embedding provider and passes it
+A: AgentFS auto-detects the dimension from the embedding provider and passes it
 to the vector store. If you change models, you need to re-ingest your data.
 
 ## Performance
@@ -55,7 +55,7 @@ Operations are pure map lookups.
 A: Depends on the backend. SQLite uses brute-force L2 distance (O(n)).
 Zilliz uses indexed HNSW search (sub-100ms for millions of vectors).
 
-**Q: How large of a dataset can VKFS handle?**
+**Q: How large of a dataset can AgentFS handle?**
 A: SQLite handles up to ~100K chunks comfortably. Zilliz Cloud handles
 millions of chunks with indexed search.
 

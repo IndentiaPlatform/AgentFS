@@ -3,7 +3,7 @@ package vectorstore
 import (
 	"context"
 
-	"gitlab.lvm.local/indentia/agentfs/pkg/vfs"
+	"github.com/IndentiaPlatform/AgentFS/pkg/vfs"
 )
 
 // VectorStore is the core interface for vector database operations.

@@ -1,3 +1,6 @@
+//go:build integration
+// +build integration
+
 package integration
 
 import (
@@ -8,7 +11,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"gitlab.lvm.local/indentia/agentfs/pkg/vfs"
+	"github.com/IndentiaPlatform/AgentFS/pkg/vfs"
 )
 
 // TestNetworkFailures verifies retry logic and error handling
@@ -160,22 +163,22 @@ func TestEndToEndWorkflows(t *testing.T) {
 			ingestTestFile(t, store, path, content)
 		}
 
-		// Step 3: vkfs ls /
+		// Step 3: agentfs ls /
 		output, err := runVKFSCommand(ctx, "ls", "/")
 		require.NoError(t, err)
 		assert.Contains(t, output, "test")
 
-		// Step 4: vkfs cat /test/doc1.md
+		// Step 4: agentfs cat /test/doc1.md
 		output, err = runVKFSCommand(ctx, "cat", "/test/doc1.md")
 		require.NoError(t, err)
 		assert.NotEmpty(t, output)
 
-		// Step 5: vkfs grep "keyword" /test
+		// Step 5: agentfs grep "keyword" /test
 		output, err = runVKFSCommand(ctx, "grep", "keyword", "/test")
 		require.NoError(t, err)
 		assert.Contains(t, output, "/test/")
 
-		// Step 6: vkfs search "semantic query" /test
+		// Step 6: agentfs search "semantic query" /test
 		output, err = runVKFSCommand(ctx, "search", "semantic query", "/test")
 		require.NoError(t, err)
 		assert.Contains(t, output, "score:")

@@ -1,3 +1,6 @@
+//go:build integration
+// +build integration
+
 package integration
 
 import (
@@ -34,7 +37,7 @@ func TestBootstrapFlow(t *testing.T) {
 		err := runVKFSAdminInit(ctx, store)
 		require.NoError(t, err)
 
-		// Run vkfs ls /
+		// Run agentfs ls /
 		output, err := runVKFSCommand(ctx, "ls", "/")
 		require.NoError(t, err)
 		assert.Empty(t, output, "root directory should be empty after init")
@@ -44,7 +47,7 @@ func TestBootstrapFlow(t *testing.T) {
 		store := setupEmptyZillizCollection(t)
 		defer cleanupZillizCollection(t, store)
 
-		// Run vkfs ls / WITHOUT init
+		// Run agentfs ls / WITHOUT init
 		output, err := runVKFSCommand(ctx, "ls", "/")
 		require.Error(t, err, "should fail before init")
 		assert.Contains(t, output, "Run agentfs-admin init first",

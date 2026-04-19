@@ -7,18 +7,18 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/IndentiaPlatform/AgentFS/benchmarks/recall"
+	"github.com/IndentiaPlatform/AgentFS/internal/config"
+	"github.com/IndentiaPlatform/AgentFS/pkg/embedding"
+	"github.com/IndentiaPlatform/AgentFS/pkg/vectorstore"
+	"github.com/IndentiaPlatform/AgentFS/pkg/vfs"
 	"github.com/spf13/cobra"
-	"gitlab.lvm.local/indentia/agentfs/benchmarks/recall"
-	"gitlab.lvm.local/indentia/agentfs/internal/config"
-	"gitlab.lvm.local/indentia/agentfs/pkg/embedding"
-	"gitlab.lvm.local/indentia/agentfs/pkg/vectorstore"
-	"gitlab.lvm.local/indentia/agentfs/pkg/vfs"
 )
 
 var rootCmd = &cobra.Command{
 	Use:   "agentfs",
 	Short: "Virtual Knowledge File System - filesystem interface to vector databases",
-	Long: `VKFS provides Unix-like filesystem commands (ls, cat, grep, find)
+	Long: `AgentFS provides Unix-like filesystem commands (ls, cat, grep, find)
 over vector databases (Zilliz/Qdrant) for AI agents.`,
 }
 
@@ -237,7 +237,7 @@ var searchCmd = &cobra.Command{
 var benchCmd = &cobra.Command{
 	Use:   "bench --data-dir <path> --config <path>",
 	Short: "Run recall accuracy benchmark",
-	Long:  `Run recall accuracy benchmark against VKFS using a dataset of documents and queries with ground truth relevance.`,
+	Long:  `Run recall accuracy benchmark against AgentFS using a dataset of documents and queries with ground truth relevance.`,
 	RunE: func(cmd *cobra.Command, args []string) error {
 		dataDir, _ := cmd.Flags().GetString("data-dir")
 		configPath, _ := cmd.Flags().GetString("config")
@@ -284,7 +284,6 @@ var benchCmd = &cobra.Command{
 			Config:  cfg,
 			TopK:    topKs,
 			Search:  st,
-
 		})
 		if err != nil {
 			return fmt.Errorf("setup benchmark: %w", err)
@@ -340,7 +339,7 @@ func init() {
 	findCmd.Flags().StringP("name", "n", "", "filename pattern (glob)")
 	searchCmd.Flags().Int("top-k", 10, "number of results to return")
 	benchCmd.Flags().String("data-dir", "", "path to dataset directory with corpus.jsonl and queries.jsonl")
-	benchCmd.Flags().String("config", "", "path to VKFS config file")
+	benchCmd.Flags().String("config", "", "path to AgentFS config file")
 	benchCmd.Flags().String("top-k", "1,3,5,10", "comma-separated K values for metrics")
 	benchCmd.Flags().String("search-type", "both", "search type: semantic, text, or both")
 	benchCmd.Flags().String("output", "", "output JSON report path")

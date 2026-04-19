@@ -89,12 +89,12 @@ func contains(s, substr string) bool {
 func newTestFS() *VirtualFS {
 	tree := PathTree{
 		Nodes: map[string]VirtualNode{
-			"/": {Path: "/", Name: "/", IsDir: true, ModTime: time.Now()},
-			"/docs": {Path: "/docs", Name: "docs", IsDir: true, ModTime: time.Now()},
+			"/":               {Path: "/", Name: "/", IsDir: true, ModTime: time.Now()},
+			"/docs":           {Path: "/docs", Name: "docs", IsDir: true, ModTime: time.Now()},
 			"/docs/readme.md": {Path: "/docs/readme.md", Name: "readme.md", IsDir: false, Size: 100, ModTime: time.Now()},
-			"/docs/guide.md": {Path: "/docs/guide.md", Name: "guide.md", IsDir: false, Size: 200, ModTime: time.Now()},
-			"/code": {Path: "/code", Name: "code", IsDir: true, ModTime: time.Now()},
-			"/code/main.go": {Path: "/code/main.go", Name: "main.go", IsDir: false, Size: 50, ModTime: time.Now()},
+			"/docs/guide.md":  {Path: "/docs/guide.md", Name: "guide.md", IsDir: false, Size: 200, ModTime: time.Now()},
+			"/code":           {Path: "/code", Name: "code", IsDir: true, ModTime: time.Now()},
+			"/code/main.go":   {Path: "/code/main.go", Name: "main.go", IsDir: false, Size: 50, ModTime: time.Now()},
 		},
 		Version: "1.0",
 	}

@@ -56,12 +56,12 @@ When N pods share one AgentFS workspace:
 
 ## Conventions
 
-- **Go module**: `gitlab.lvm.local/indentia/agentfs` (was `github.com/ZeroZ-lab/vkfs`).
+- **Go module**: `github.com/IndentiaPlatform/AgentFS`.
 - **Redis keys**: all under `agentfs:` prefix; per-tenant use `agentfs:<tenant>:...`.
 - **FUSE build tag**: everything touching cgofuse sits behind `//go:build fuse`.
 - **Tests**: miniredis for unit, real Redis Stack (`-tags=integration`) for vectors,
   `make fuse-test-docker` for FUSE smoke in a Linux container.
-- **Config**: BWS references (`KEY=bws://<id>`) in `.env`, never real secrets.
+- **Config**: environment variables are public examples only; do not hard-code secrets in docs or sample manifests.
 
 ## Don'ts
 

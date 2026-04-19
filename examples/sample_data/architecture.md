@@ -1,6 +1,6 @@
 # Architecture
 
-VKFS uses a layered architecture:
+AgentFS uses a layered architecture:
 
 1. **VFS Layer** - PathTree in memory for zero-latency ls/find/stat
 2. **Vector Store** - Stores chunks with embeddings for semantic search

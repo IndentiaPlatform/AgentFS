@@ -26,8 +26,8 @@ type Chunk struct {
 	PageSlug   string            `json:"page_slug"`   // file path (for cat query)
 	ChunkIndex int               `json:"chunk_index"` // for sorting/assembly
 	Text       string            `json:"text"`
-	Embedding  []float32         `json:"-"`           // vector (not serialized to JSON)
-	Metadata   map[string]string `json:"metadata"`    // extended metadata
+	Embedding  []float32         `json:"-"`        // vector (not serialized to JSON)
+	Metadata   map[string]string `json:"metadata"` // extended metadata
 }
 
 // LazyPointer represents external storage reference for large files

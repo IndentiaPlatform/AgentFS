@@ -12,7 +12,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"gitlab.lvm.local/indentia/agentfs/pkg/vfs"
+	"github.com/IndentiaPlatform/AgentFS/pkg/vfs"
 )
 
 // These tests require a real Redis Stack instance (RediSearch loaded).
@@ -65,8 +65,8 @@ func TestRedisIntegration_PathTreeRoundtrip(t *testing.T) {
 	tree := vfs.PathTree{
 		Version: "v1",
 		Nodes: map[string]vfs.VirtualNode{
-			"/":       {Path: "/", Name: "/", IsDir: true},
-			"/a.md":   {Path: "/a.md", Name: "a.md", Size: 10},
+			"/":     {Path: "/", Name: "/", IsDir: true},
+			"/a.md": {Path: "/a.md", Name: "a.md", Size: 10},
 		},
 	}
 	require.NoError(t, a.UpsertPathTree(ctx, tree))

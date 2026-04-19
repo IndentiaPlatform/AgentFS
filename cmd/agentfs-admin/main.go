@@ -8,10 +8,10 @@ import (
 
 	"github.com/spf13/cobra"
 
-	"gitlab.lvm.local/indentia/agentfs/internal/config"
-	"gitlab.lvm.local/indentia/agentfs/pkg/embedding"
-	"gitlab.lvm.local/indentia/agentfs/pkg/vectorstore"
-	"gitlab.lvm.local/indentia/agentfs/pkg/vfs"
+	"github.com/IndentiaPlatform/AgentFS/internal/config"
+	"github.com/IndentiaPlatform/AgentFS/pkg/embedding"
+	"github.com/IndentiaPlatform/AgentFS/pkg/vectorstore"
+	"github.com/IndentiaPlatform/AgentFS/pkg/vfs"
 )
 
 var configPath string
@@ -19,13 +19,13 @@ var configPath string
 var rootCmd = &cobra.Command{
 	Use:   "agentfs-admin",
 	Short: "IndentiaAgentFS administration tool",
-	Long:  `Administrative commands for VKFS (IndentiaAgentFS — agent-scale virtual filesystem)`,
+	Long:  `Administrative commands for AgentFS (IndentiaAgentFS — agent-scale virtual filesystem)`,
 }
 
 var initCmd = &cobra.Command{
 	Use:   "init",
-	Short: "Initialize VKFS - create empty PathTree with root node",
-	Long: `Initialize the VKFS knowledge base by creating an empty PathTree
+	Short: "Initialize AgentFS - create empty PathTree with root node",
+	Long: `Initialize the AgentFS knowledge base by creating an empty PathTree
 with a root node in the vector database. Run this once before using agentfs commands.`,
 	RunE: func(cmd *cobra.Command, args []string) error {
 		cfg, err := loadConfig()
@@ -67,7 +67,7 @@ with a root node in the vector database. Run this once before using agentfs comm
 			return fmt.Errorf("failed to initialize PathTree: %w", err)
 		}
 
-		fmt.Println("VKFS initialized successfully")
+		fmt.Println("AgentFS initialized successfully")
 		fmt.Printf("  Backend: %s\n", cfg.VectorStore.Backend)
 		fmt.Printf("  Target: %s\n", backendTarget(cfg))
 		fmt.Printf("  Embedding: %s\n", tree.Metadata["embedding_model"])

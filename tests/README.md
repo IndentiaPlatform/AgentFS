@@ -1,6 +1,6 @@
-# VKFS Test Suite
+# AgentFS Test Suite
 
-Comprehensive test coverage for VKFS (IndentiaAgentFS — agent-scale virtual filesystem) based on the engineering review findings.
+Comprehensive test coverage for AgentFS (IndentiaAgentFS — agent-scale virtual filesystem) based on the engineering review findings.
 
 ## Test Structure
 
@@ -41,10 +41,10 @@ export COHERE_API_KEY="your-cohere-key"  # optional
 # Unit tests only (no external dependencies)
 go test ./tests/unit/... -v
 
-# Integration tests (requires Zilliz + OpenAI)
-go test ./tests/integration/... -v
+# Integration tests (opt-in; requires external services)
+go test -tags=integration ./tests/integration/... -v
 
-# All tests
+# Default test suite
 go test ./tests/... -v
 
 # Skip slow performance tests
@@ -55,16 +55,16 @@ go test ./tests/... -v -short
 
 ```bash
 # Bootstrap flow tests
-go test ./tests/integration -run TestBootstrapFlow -v
+go test -tags=integration ./tests/integration -run TestBootstrapFlow -v
 
 # Config validation tests
-go test ./tests/integration -run TestConfigValidation -v
+go test -tags=integration ./tests/integration -run TestConfigValidation -v
 
 # Chunk integrity tests
 go test ./tests/unit -run TestChunkIntegrity -v
 
 # Performance tests (10K, 100K, 1M chunks)
-go test ./tests/integration -run TestLargeCorpusPerformance -v
+go test -tags=integration ./tests/integration -run TestLargeCorpusPerformance -v
 ```
 
 ## Test Coverage by Review Finding
@@ -184,7 +184,7 @@ jobs:
 
 ## Next Steps
 
-1. Implement `runVKFSCommand()` to exec compiled vkfs binary
+1. Implement `runVKFSCommand()` to exec compiled agentfs binary
 2. Add table-driven tests for edge cases
 3. Add benchmark tests for critical paths (ls, grep, cat)
 4. Add fuzzing tests for chunk integrity validation
