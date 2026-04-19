@@ -26,10 +26,7 @@ import (
 //   content     bytes  (raw blob for binary / non-chunked)
 //   xattr:<k>   bytes  (one hash field per xattr name)
 
-const (
-	xattrFieldPrefix = "xattr:"
-	lockKeyPrefix    = redisKeyPrefix + "lock:"
-)
+const xattrFieldPrefix = "xattr:"
 
 // UpsertFile writes the FileRecord + PublishChange atomically via MULTI/EXEC.
 func (a *RedisAdapter) UpsertFile(ctx context.Context, rec vfs.FileRecord) error {
@@ -39,9 +36,9 @@ func (a *RedisAdapter) UpsertFile(ctx context.Context, rec vfs.FileRecord) error
 	fields := fileRecordToFields(rec)
 
 	pipe := a.rc.TxPipeline()
-	pipe.HSet(ctx, fileKey(rec.Slug), fields)
+	pipe.HSet(ctx, a.fileKey(rec.Slug), fields)
 	for k, v := range rec.Xattrs {
-		pipe.HSet(ctx, fileKey(rec.Slug), xattrFieldPrefix+k, v)
+		pipe.HSet(ctx, a.fileKey(rec.Slug), xattrFieldPrefix+k, v)
 	}
 	_, err := pipe.Exec(ctx)
 	if err != nil {
@@ -52,7 +49,7 @@ func (a *RedisAdapter) UpsertFile(ctx context.Context, rec vfs.FileRecord) error
 
 // GetFile returns (nil, nil) when the slug is absent, matching LazyPointer semantics.
 func (a *RedisAdapter) GetFile(ctx context.Context, slug string) (*vfs.FileRecord, error) {
-	m, err := a.rc.HGetAll(ctx, fileKey(slug)).Result()
+	m, err := a.rc.HGetAll(ctx, a.fileKey(slug)).Result()
 	if err != nil {
 		return nil, fmt.Errorf("HGETALL file: %w", err)
 	}
@@ -65,8 +62,8 @@ func (a *RedisAdapter) GetFile(ctx context.Context, slug string) (*vfs.FileRecor
 // DeleteFile removes metadata, content, xattrs, lazy pointer and chunks.
 func (a *RedisAdapter) DeleteFile(ctx context.Context, slug string) error {
 	pipe := a.rc.TxPipeline()
-	pipe.Del(ctx, fileKey(slug))
-	pipe.Del(ctx, lazyKey(slug))
+	pipe.Del(ctx, a.fileKey(slug))
+	pipe.Del(ctx, a.lazyKey(slug))
 	// Chunks are deleted via a secondary pass — indexed by the chunks-set.
 	_, err := pipe.Exec(ctx)
 	if err != nil {
@@ -118,7 +115,7 @@ func (a *RedisAdapter) CreateFileExclusive(ctx context.Context, rec vfs.FileReco
 	if rec.Slug == "" {
 		return false, fmt.Errorf("CreateFileExclusive: slug required")
 	}
-	ok, err := a.rc.HSetNX(ctx, fileKey(rec.Slug), "type", string(rec.Type)).Result()
+	ok, err := a.rc.HSetNX(ctx, a.fileKey(rec.Slug), "type", string(rec.Type)).Result()
 	if err != nil {
 		return false, fmt.Errorf("HSETNX: %w", err)
 	}
@@ -129,7 +126,7 @@ func (a *RedisAdapter) CreateFileExclusive(ctx context.Context, rec vfs.FileReco
 	// we own the key and no one else can create it).
 	if err := a.UpsertFile(ctx, rec); err != nil {
 		// Roll back sentinel so another retry can succeed.
-		_ = a.rc.Del(ctx, fileKey(rec.Slug)).Err()
+		_ = a.rc.Del(ctx, a.fileKey(rec.Slug)).Err()
 		return false, err
 	}
 	return true, nil
@@ -144,7 +141,7 @@ func (a *RedisAdapter) AcquireLock(ctx context.Context, key string, ttl time.Dur
 	if ttl <= 0 {
 		ttl = 30 * time.Second
 	}
-	ok, err := a.rc.SetNX(ctx, lockKeyPrefix+key, token, ttl).Result()
+	ok, err := a.rc.SetNX(ctx, a.keyLock+key, token, ttl).Result()
 	if err != nil {
 		return "", false, fmt.Errorf("SETNX lock: %w", err)
 	}
@@ -157,17 +154,17 @@ func (a *RedisAdapter) AcquireLock(ctx context.Context, key string, ttl time.Dur
 // ReleaseLock deletes the lock only when the caller still owns the token (Lua CAS).
 func (a *RedisAdapter) ReleaseLock(ctx context.Context, key, token string) error {
 	script := `if redis.call("GET", KEYS[1]) == ARGV[1] then return redis.call("DEL", KEYS[1]) else return 0 end`
-	return a.rc.Eval(ctx, script, []string{lockKeyPrefix + key}, token).Err()
+	return a.rc.Eval(ctx, script, []string{a.keyLock + key}, token).Err()
 }
 
 // SetXattr writes an xattr as a sub-field in the file's hash.
 func (a *RedisAdapter) SetXattr(ctx context.Context, slug, name string, value []byte) error {
-	return a.rc.HSet(ctx, fileKey(slug), xattrFieldPrefix+name, value).Err()
+	return a.rc.HSet(ctx, a.fileKey(slug), xattrFieldPrefix+name, value).Err()
 }
 
 // GetXattr returns (nil, nil) when the attribute is absent — callers distinguish from empty.
 func (a *RedisAdapter) GetXattr(ctx context.Context, slug, name string) ([]byte, error) {
-	v, err := a.rc.HGet(ctx, fileKey(slug), xattrFieldPrefix+name).Bytes()
+	v, err := a.rc.HGet(ctx, a.fileKey(slug), xattrFieldPrefix+name).Bytes()
 	if err == redis.Nil {
 		return nil, nil
 	}
@@ -179,7 +176,7 @@ func (a *RedisAdapter) GetXattr(ctx context.Context, slug, name string) ([]byte,
 
 // ListXattrs returns the list of attribute names on a slug.
 func (a *RedisAdapter) ListXattrs(ctx context.Context, slug string) ([]string, error) {
-	keys, err := a.rc.HKeys(ctx, fileKey(slug)).Result()
+	keys, err := a.rc.HKeys(ctx, a.fileKey(slug)).Result()
 	if err != nil {
 		return nil, fmt.Errorf("HKEYS: %w", err)
 	}
@@ -194,7 +191,7 @@ func (a *RedisAdapter) ListXattrs(ctx context.Context, slug string) ([]string, e
 
 // RemoveXattr deletes a single attribute. No-op when absent.
 func (a *RedisAdapter) RemoveXattr(ctx context.Context, slug, name string) error {
-	return a.rc.HDel(ctx, fileKey(slug), xattrFieldPrefix+name).Err()
+	return a.rc.HDel(ctx, a.fileKey(slug), xattrFieldPrefix+name).Err()
 }
 
 // PublishChange XADDs a change event onto the bounded change stream.
@@ -207,7 +204,7 @@ func (a *RedisAdapter) PublishChange(ctx context.Context, event vfs.ChangeEvent)
 		return fmt.Errorf("marshal event: %w", err)
 	}
 	return a.rc.XAdd(ctx, &redis.XAddArgs{
-		Stream: redisKeyChanges,
+		Stream: a.keyChanges,
 		MaxLen: redisChangesMaxLen,
 		Approx: true,
 		Values: map[string]interface{}{"event": string(data)},

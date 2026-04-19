@@ -23,6 +23,7 @@ import (
 
 // openFile tracks per-FH state: pending writes, dirty flag, pre-loaded read content.
 type openFile struct {
+	mu       sync.Mutex // serialises Write/Read/Truncate per FH; FUSE-T's NFS client issues parallel writes
 	path     string
 	content  []byte // current working buffer (reads + writes)
 	dirty    bool
@@ -42,16 +43,117 @@ type AgentFuse struct {
 	mu       sync.Mutex
 	nextFH   uint64
 	openMap  map[uint64]*openFile
+
+	// dirtyMu guards dirtyByPath. When a write-FH has a pending (non-persisted)
+	// buffer, any subsequent Open for the same path must see that buffer — not
+	// the (stale) Redis state. This matters for git-clone's index-pack which
+	// opens a second FD to read the pack file while the first FD is still
+	// streaming writes.
+	dirtyMu     sync.RWMutex
+	dirtyByPath map[string]*openFile
+
+	// In-process caches for Getattr + Readdir. These cut the per-op latency
+	// from ~2ms (redis RTT via FUSE IPC) to ~µs for hot paths. Invalidated
+	// on local mutations — see the write ops in ops.go.
+	attrs    *attrCache
+	readdirs *readdirCache
+
+	// Local FS-backed content cache. On hit, file content is served by reading
+	// from an ext4 path (kernel page cache warm after first read). On miss, we
+	// fetch from Redis and populate the cache. May be nil when unconfigured.
+	local *LocalCache
+
+	// trigrep serves the /.trigrep/<query>/ virtual namespace. nil disables it.
+	trigrep *TrigrepHandler
+}
+
+// CacheConfig tunes the in-process metadata caches + optional local FS cache.
+type CacheConfig struct {
+	AttrTTL    time.Duration    // Getattr cache TTL (default 30s; set <0 to disable)
+	ReaddirTTL time.Duration    // Readdir cache TTL (default 30s; set <0 to disable)
+	Local      LocalCacheConfig // ext4-backed content cache; zero-value disables
+	Trigrep    TrigrepConfig    // /.trigrep/ virtual namespace; nil Indexer disables
 }
 
 // New creates a AgentFuse wrapping the given VirtualFS. The caller owns the VFS lifecycle.
 func New(vfs *vfs.VirtualFS) *AgentFuse {
+	f, _ := NewWithCache(vfs, CacheConfig{})
+	return f
+}
+
+// NewWithCache creates a AgentFuse with explicit cache configuration.
+func NewWithCache(vfs *vfs.VirtualFS, cc CacheConfig) (*AgentFuse, error) {
 	ctx, cancel := context.WithCancel(context.Background())
-	return &AgentFuse{
-		vfs:     vfs,
-		bgCtx:   ctx,
-		cancel:  cancel,
-		openMap: make(map[uint64]*openFile),
+	f := &AgentFuse{
+		vfs:         vfs,
+		bgCtx:       ctx,
+		cancel:      cancel,
+		openMap:     make(map[uint64]*openFile),
+		dirtyByPath: make(map[string]*openFile),
+	}
+	if cc.AttrTTL >= 0 {
+		f.attrs = newAttrCache(cc.AttrTTL)
+	}
+	if cc.ReaddirTTL >= 0 {
+		f.readdirs = newReaddirCache(cc.ReaddirTTL)
+	}
+	lc, err := NewLocalCache(cc.Local)
+	if err != nil {
+		cancel()
+		return nil, err
+	}
+	f.local = lc
+	if cc.Trigrep.Indexer != nil {
+		f.trigrep = newTrigrepHandler(cc.Trigrep.Indexer)
+	}
+	return f, nil
+}
+
+// markDirty registers a write-FH's buffer as the canonical source for this path
+// while the FH is open. Reads from other FHs fall through to this buffer.
+func (f *AgentFuse) markDirty(path string, of *openFile) {
+	f.dirtyMu.Lock()
+	f.dirtyByPath[path] = of
+	f.dirtyMu.Unlock()
+}
+
+// clearDirty unregisters a write-FH after its content has been persisted.
+func (f *AgentFuse) clearDirty(path string, of *openFile) {
+	f.dirtyMu.Lock()
+	if f.dirtyByPath[path] == of {
+		delete(f.dirtyByPath, path)
+	}
+	f.dirtyMu.Unlock()
+}
+
+// getDirty returns the live dirty buffer for a path, or nil.
+func (f *AgentFuse) getDirty(path string) *openFile {
+	f.dirtyMu.RLock()
+	defer f.dirtyMu.RUnlock()
+	return f.dirtyByPath[path]
+}
+
+// invalidateCaches drops any metadata caches for a path after a local mutation.
+// Also invalidates the parent's readdir (add/remove of child changes listing).
+func (f *AgentFuse) invalidateCaches(path string) {
+	if f.attrs != nil {
+		f.attrs.invalidate(path)
+	}
+	if f.readdirs != nil {
+		f.readdirs.invalidate(path)
+	}
+}
+
+// invalidatePrefix drops caches for path + every descendant. Used by Rename
+// of a directory + recursive Delete.
+func (f *AgentFuse) invalidatePrefix(path string) {
+	if f.attrs != nil {
+		f.attrs.invalidatePrefix(path)
+		f.attrs.invalidate(path)
+	}
+	if f.readdirs != nil {
+		f.readdirs.invalidatePrefix(path)
+		f.readdirs.invalidate(path)
 	}
 }
 

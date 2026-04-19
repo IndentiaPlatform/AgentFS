@@ -44,8 +44,8 @@ func newIntegrationAdapter(t *testing.T, dim int) *RedisAdapter {
 	t.Cleanup(func() {
 		ctx := context.Background()
 		// Drop the FT index + all agentfs:* keys to isolate tests.
-		_ = a.rc.Do(ctx, "FT.DROPINDEX", redisIdxChunks).Err()
-		iter := a.rc.Scan(ctx, 0, redisKeyPrefix+"*", 0).Iterator()
+		_ = a.rc.Do(ctx, "FT.DROPINDEX", a.idxChunksKey).Err()
+		iter := a.rc.Scan(ctx, 0, a.keyPrefix+"*", 0).Iterator()
 		var toDel []string
 		for iter.Next(ctx) {
 			toDel = append(toDel, iter.Val())

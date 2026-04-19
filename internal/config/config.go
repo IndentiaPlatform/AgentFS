@@ -79,7 +79,29 @@ type Config struct {
 	FUSE struct {
 		Mountpoint string `yaml:"mountpoint"`
 		AllowOther bool   `yaml:"allow_other"`
+		// CacheDir enables the ext4-backed content cache. Designed for
+		// Kubernetes emptyDir volumes: ephemeral, per-pod, node-local.
+		// Leave empty to disable.
+		CacheDir string `yaml:"cache_dir"`
+		// CacheMaxMB caps the local cache size before LRU eviction. Default 2048.
+		CacheMaxMB int `yaml:"cache_max_mb"`
+		// AttrTimeoutSec is the kernel-side attr_timeout. Positive values let
+		// the kernel cache stat() across calls (large win for ls/find). Default 1.
+		AttrTimeoutSec int `yaml:"attr_timeout_sec"`
+		// AutoCache lets the kernel reuse the page cache for repeat reads of
+		// an unchanged file. When combined with CacheDir, repeated cat/grep on
+		// the same file hits the kernel page cache with zero FUSE round-trips.
+		// Default true.
+		AutoCache *bool `yaml:"auto_cache"`
 	} `yaml:"fuse"`
+
+	Trigrep struct {
+		Enabled           bool   `yaml:"enabled"`
+		Binary            string `yaml:"binary"`      // path to trigrep CLI; default: PATH lookup
+		SourceDir         string `yaml:"source_dir"`  // default: <fuse.cache_dir>/trigrep-src
+		DebounceWaitMS    int    `yaml:"debounce_wait_ms"`
+		DebounceMaxEvents int    `yaml:"debounce_max_events"`
+	} `yaml:"trigrep"`
 
 	Indexer struct {
 		CortexURL    string `yaml:"cortex_url"`

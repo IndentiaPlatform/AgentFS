@@ -20,9 +20,9 @@ import (
 // If the index already exists with compatible schema, FT.CREATE returns "already exists" which we treat as success.
 func (a *RedisAdapter) ensureFTIndex(ctx context.Context) error {
 	args := []interface{}{
-		"FT.CREATE", redisIdxChunks,
+		"FT.CREATE", a.idxChunksKey,
 		"ON", "HASH",
-		"PREFIX", "1", redisKeyChunk,
+		"PREFIX", "1", a.keyChunk,
 		"SCHEMA",
 		"text", "TEXT", "WEIGHT", "1.0",
 		"page_slug", "TAG", "SEPARATOR", "/",
@@ -56,7 +56,7 @@ func (a *RedisAdapter) SearchText(ctx context.Context, pattern string, filter vf
 	}
 
 	q := buildTextQuery(pattern, filter)
-	raw, err := a.rc.Do(ctx, "FT.SEARCH", redisIdxChunks, q,
+	raw, err := a.rc.Do(ctx, "FT.SEARCH", a.idxChunksKey, q,
 		"LIMIT", "0", strconv.Itoa(limit),
 		"RETURN", "4", "id", "page_slug", "chunk_index", "text",
 	).Result()
@@ -78,7 +78,7 @@ func (a *RedisAdapter) SearchVector(ctx context.Context, queryVec []float32, fil
 	prefix := buildTagPrefix(filter.PathPrefix)
 	query := fmt.Sprintf("%s=>[KNN %d @embedding $vec AS __score]", prefix, topK)
 
-	raw, err := a.rc.Do(ctx, "FT.SEARCH", redisIdxChunks, query,
+	raw, err := a.rc.Do(ctx, "FT.SEARCH", a.idxChunksKey, query,
 		"PARAMS", "2", "vec", encodeFloat32Blob(queryVec),
 		"SORTBY", "__score",
 		"RETURN", "5", "id", "page_slug", "chunk_index", "text", "__score",
@@ -111,7 +111,7 @@ func (a *RedisAdapter) SearchHybrid(ctx context.Context, queryVec []float32, pat
 	pre := buildTextQuery(pattern, filter)
 	query := fmt.Sprintf("(%s)=>[KNN %d @embedding $vec AS __score]", pre, topK)
 
-	raw, err := a.rc.Do(ctx, "FT.SEARCH", redisIdxChunks, query,
+	raw, err := a.rc.Do(ctx, "FT.SEARCH", a.idxChunksKey, query,
 		"PARAMS", "2", "vec", encodeFloat32Blob(queryVec),
 		"SORTBY", "__score",
 		"RETURN", "5", "id", "page_slug", "chunk_index", "text", "__score",
@@ -283,10 +283,10 @@ func ftSearchEntries(raw interface{}) ([]map[string]string, error) {
 func (a *RedisAdapter) searchTextFallback(ctx context.Context, pattern string, filter vfs.PathFilter, limit int) ([]vfs.Chunk, error) {
 	// Find candidate slugs by scanning set keys agentfs:chunks:*
 	var candidates []string
-	iter := a.rc.Scan(ctx, 0, redisKeyChunks+"*", 0).Iterator()
+	iter := a.rc.Scan(ctx, 0, a.keyChunks+"*", 0).Iterator()
 	for iter.Next(ctx) {
 		key := iter.Val()
-		slug := strings.TrimPrefix(key, redisKeyChunks)
+		slug := strings.TrimPrefix(key, a.keyChunks)
 		if filter.PathPrefix != "" && filter.PathPrefix != "/" && !strings.HasPrefix(slug, filter.PathPrefix) {
 			continue
 		}

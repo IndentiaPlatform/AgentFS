@@ -1,8 +1,8 @@
-.PHONY: build build-main build-admin build-indexer build-mount install test test-redis test-integration-redis test-unit test-integration test-short vet clean
+.PHONY: build build-main build-admin build-indexer build-janitor build-mount install test test-redis test-integration-redis test-unit test-integration test-short vet clean
 
 # -------- Build targets --------
 
-build: build-main build-admin build-indexer
+build: build-main build-admin build-indexer build-janitor
 
 build-main:
 	go build -o bin/agentfs ./cmd/agentfs
@@ -12,6 +12,9 @@ build-admin:
 
 build-indexer:
 	go build -o bin/agentfs-indexer ./cmd/agentfs-indexer
+
+build-janitor:
+	go build -o bin/agentfs-janitor ./cmd/agentfs-janitor
 
 # build-mount requires a FUSE userspace library:
 #   macOS: brew install --cask macfuse   (or fuse-t: brew tap macos-fuse-t/cask && brew install --cask fuse-t)
@@ -33,6 +36,7 @@ install:
 	go install ./cmd/agentfs
 	go install ./cmd/agentfs-admin
 	go install ./cmd/agentfs-indexer
+	go install ./cmd/agentfs-janitor
 
 install-mount:
 	go install -tags=fuse ./cmd/agentfs-mount

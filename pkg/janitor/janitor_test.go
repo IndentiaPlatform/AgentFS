@@ -1,0 +1,96 @@
+package janitor
+
+import (
+	"context"
+	"testing"
+	"time"
+
+	"github.com/alicebob/miniredis/v2"
+	"github.com/redis/go-redis/v9"
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+)
+
+func TestLeaderElection_OnlyOneActs(t *testing.T) {
+	mr := miniredis.RunT(t)
+	rc := redis.NewClient(&redis.Options{Addr: mr.Addr()})
+	defer rc.Close()
+
+	// Two janitor instances contending for the same lock.
+	j1, err := New(Config{
+		Redis: rc, Interval: time.Hour, LeaseTTL: 30 * time.Second,
+		Repos: []RepoConfig{{Path: "/nonexistent"}},
+	})
+	require.NoError(t, err)
+	j2, err := New(Config{
+		Redis: rc, Interval: time.Hour, LeaseTTL: 30 * time.Second,
+		Repos: []RepoConfig{{Path: "/nonexistent"}},
+	})
+	require.NoError(t, err)
+
+	ctx := context.Background()
+
+	acquired1, err := j1.acquireLock(ctx)
+	require.NoError(t, err)
+	assert.True(t, acquired1, "first instance should acquire")
+
+	acquired2, err := j2.acquireLock(ctx)
+	require.NoError(t, err)
+	assert.False(t, acquired2, "second instance must not acquire while first holds")
+
+	j1.releaseLock(ctx)
+
+	acquired2, err = j2.acquireLock(ctx)
+	require.NoError(t, err)
+	assert.True(t, acquired2, "second instance acquires after first releases")
+}
+
+func TestReleaseLock_DoesNotDeleteOthersLease(t *testing.T) {
+	mr := miniredis.RunT(t)
+	rc := redis.NewClient(&redis.Options{Addr: mr.Addr()})
+	defer rc.Close()
+
+	j1, _ := New(Config{
+		Redis: rc, Interval: time.Hour, LeaseTTL: 30 * time.Second,
+		Repos: []RepoConfig{{Path: "/nonexistent"}},
+	})
+	j2, _ := New(Config{
+		Redis: rc, Interval: time.Hour, LeaseTTL: 30 * time.Second,
+		Repos: []RepoConfig{{Path: "/nonexistent"}},
+	})
+	ctx := context.Background()
+
+	ok, _ := j1.acquireLock(ctx)
+	require.True(t, ok)
+
+	// j2 tries to release even though it doesn't hold the lock — its token is empty
+	// so no REDIS call is made; verify the lease survives.
+	j2.releaseLock(ctx)
+
+	// j1 still holds — j2's acquire fails.
+	ok, _ = j2.acquireLock(ctx)
+	assert.False(t, ok, "j1's lease must still be held after j2's no-op release")
+}
+
+func TestConfigValidation(t *testing.T) {
+	_, err := New(Config{})
+	assert.Error(t, err, "missing Redis")
+
+	mr := miniredis.RunT(t)
+	rc := redis.NewClient(&redis.Options{Addr: mr.Addr()})
+	defer rc.Close()
+
+	_, err = New(Config{Redis: rc})
+	assert.Error(t, err, "missing repos")
+
+	j, err := New(Config{
+		Redis: rc,
+		Repos: []RepoConfig{{Path: "/tmp"}},
+	})
+	require.NoError(t, err)
+	// Defaults applied.
+	assert.Equal(t, "origin", j.cfg.Repos[0].Remote)
+	assert.Equal(t, "main", j.cfg.Repos[0].MainBranch)
+	assert.Equal(t, 60*time.Second, j.cfg.Interval)
+	assert.Equal(t, 90*time.Second, j.cfg.LeaseTTL)
+}

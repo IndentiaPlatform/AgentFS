@@ -8,6 +8,7 @@ import (
 	"regexp"
 	"sort"
 	"strings"
+	"sync"
 	"time"
 )
 
@@ -67,12 +68,24 @@ type EmbeddingProvider interface {
 
 // VirtualFS represents the virtual filesystem with in-memory PathTree
 type VirtualFS struct {
+	// indexMu guards tree / pathIndex / nodeIndex. Writers hold the write lock
+	// around PathTree mutations + buildIndexes(); readers (Stat, Ls, Find, Cat,
+	// Grep, Search) hold RLock while consulting the maps.
+	indexMu sync.RWMutex
+
 	vectorStore   VectorStore
 	externalStore ExternalStore
 	embedder      EmbeddingProvider
 	tree          PathTree
 	pathIndex     map[string][]string    // dir -> children names
 	nodeIndex     map[string]VirtualNode // path -> node
+
+	// regexCache memoises validated + compiled regex patterns used by Grep.
+	// Validation already prunes the input space, so caching is safe; agent
+	// loops that re-issue the same pattern hit it in µs instead of paying
+	// the 1-3ms compile + walk cost each call.
+	regexMu    sync.Mutex
+	regexCache map[string]*regexp.Regexp
 }
 
 // VectorStore exposes the backing store. Used by the FUSE layer to access
@@ -87,7 +100,35 @@ func NewVirtualFS(store VectorStore, extStore ExternalStore, embedder EmbeddingP
 		embedder:      embedder,
 		pathIndex:     make(map[string][]string),
 		nodeIndex:     make(map[string]VirtualNode),
+		regexCache:    make(map[string]*regexp.Regexp, 64),
 	}
+}
+
+// compileRegex validates + compiles pattern, memoising the result. Soft-caps
+// at 1024 entries (regex patterns are low-cardinality in practice).
+func (fs *VirtualFS) compileRegex(pattern string) (*regexp.Regexp, error) {
+	fs.regexMu.Lock()
+	if re, ok := fs.regexCache[pattern]; ok {
+		fs.regexMu.Unlock()
+		return re, nil
+	}
+	fs.regexMu.Unlock()
+
+	if err := validateRegexPattern(pattern); err != nil {
+		return nil, fmt.Errorf("unsafe regex pattern: %w", err)
+	}
+	re, err := regexp.Compile(pattern)
+	if err != nil {
+		return nil, fmt.Errorf("invalid regex pattern: %w", err)
+	}
+
+	fs.regexMu.Lock()
+	if len(fs.regexCache) >= 1024 {
+		fs.regexCache = make(map[string]*regexp.Regexp, 64)
+	}
+	fs.regexCache[pattern] = re
+	fs.regexMu.Unlock()
+	return re, nil
 }
 
 // Init loads the PathTree from vector database into memory
@@ -131,6 +172,9 @@ func (fs *VirtualFS) buildIndexes() {
 
 // Ls lists directory contents (in-memory operation, zero network calls)
 func (fs *VirtualFS) Ls(path string) ([]VirtualNode, error) {
+	fs.indexMu.RLock()
+	defer fs.indexMu.RUnlock()
+
 	// Normalize path
 	if path == "" {
 		path = "/"
@@ -176,6 +220,9 @@ func (fs *VirtualFS) Ls(path string) ([]VirtualNode, error) {
 
 // Stat returns node information (in-memory operation)
 func (fs *VirtualFS) Stat(path string) (VirtualNode, error) {
+	fs.indexMu.RLock()
+	defer fs.indexMu.RUnlock()
+
 	// Normalize path
 	if path == "" {
 		path = "/"
@@ -191,6 +238,9 @@ func (fs *VirtualFS) Stat(path string) (VirtualNode, error) {
 
 // Find searches for files matching a glob pattern (in-memory operation)
 func (fs *VirtualFS) Find(rootPath string, pattern string) ([]string, error) {
+	fs.indexMu.RLock()
+	defer fs.indexMu.RUnlock()
+
 	// Normalize root path
 	if rootPath == "" {
 		rootPath = "/"
@@ -400,15 +450,9 @@ func (fs *VirtualFS) Grep(ctx context.Context, pattern string, rootPath string) 
 	// Stage 2: Regex fine filter (in-memory)
 	var results []GrepResult
 
-	// Validate regex pattern for safety (prevent ReDoS)
-	if err := validateRegexPattern(pattern); err != nil {
-		return nil, fmt.Errorf("unsafe regex pattern: %w", err)
-	}
-
-	// Compile regex pattern
-	re, err := regexp.Compile(pattern)
+	re, err := fs.compileRegex(pattern)
 	if err != nil {
-		return nil, fmt.Errorf("invalid regex pattern: %w", err)
+		return nil, err
 	}
 
 	for _, chunk := range chunks {

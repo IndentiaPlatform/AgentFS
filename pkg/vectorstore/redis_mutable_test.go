@@ -157,7 +157,7 @@ func TestRedisMutable_PublishChange_AppendsToStream(t *testing.T) {
 	require.NoError(t, a.PublishChange(ctx, ev))
 	require.NoError(t, a.PublishChange(ctx, vfs.ChangeEvent{Op: "delete", Slug: "/b.md"}))
 
-	n, err := a.rc.XLen(ctx, redisKeyChanges).Result()
+	n, err := a.rc.XLen(ctx, a.keyChanges).Result()
 	require.NoError(t, err)
 	assert.EqualValues(t, 2, n)
 }

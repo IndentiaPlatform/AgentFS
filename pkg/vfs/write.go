@@ -6,7 +6,6 @@ import (
 	"fmt"
 	"path/filepath"
 	"strings"
-	"sync"
 	"time"
 )
 
@@ -14,12 +13,6 @@ import (
 // VectorStore does not implement MutableStore (e.g. SQLite/Zilliz adapters).
 var ErrMutableNotSupported = errors.New("mutable filesystem operations require a MutableStore backend (use vectorstore.backend=redis)")
 
-// writerLock serialises tree/index mutations inside VirtualFS.
-//
-// The backing store takes care of its own concurrency; this lock exists to keep
-// the in-memory PathTree + pathIndex + nodeIndex consistent across goroutines
-// (FUSE runs one goroutine per request).
-var writerLock sync.Mutex
 
 // mutableStore returns the backend as a MutableStore or ErrMutableNotSupported.
 func (fs *VirtualFS) mutableStore() (MutableStore, error) {
@@ -56,8 +49,8 @@ func (fs *VirtualFS) Put(ctx context.Context, path string, content []byte, mode 
 		return err
 	}
 
-	writerLock.Lock()
-	defer writerLock.Unlock()
+	fs.indexMu.Lock()
+	defer fs.indexMu.Unlock()
 
 	if mtime.IsZero() {
 		mtime = time.Now()
@@ -125,8 +118,8 @@ func (fs *VirtualFS) Delete(ctx context.Context, path string) error {
 		return err
 	}
 
-	writerLock.Lock()
-	defer writerLock.Unlock()
+	fs.indexMu.Lock()
+	defer fs.indexMu.Unlock()
 
 	node, exists := fs.nodeIndex[path]
 	if !exists {
@@ -169,8 +162,8 @@ func (fs *VirtualFS) Rename(ctx context.Context, oldPath, newPath string) error 
 		return err
 	}
 
-	writerLock.Lock()
-	defer writerLock.Unlock()
+	fs.indexMu.Lock()
+	defer fs.indexMu.Unlock()
 
 	node, exists := fs.nodeIndex[oldPath]
 	if !exists {
@@ -239,8 +232,8 @@ func (fs *VirtualFS) Mkdir(ctx context.Context, path string, mode uint32) error 
 		return err
 	}
 
-	writerLock.Lock()
-	defer writerLock.Unlock()
+	fs.indexMu.Lock()
+	defer fs.indexMu.Unlock()
 
 	if n, ok := fs.nodeIndex[path]; ok {
 		if n.IsDir {

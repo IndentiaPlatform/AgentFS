@@ -14,8 +14,8 @@ func (fs *VirtualFS) Chmod(ctx context.Context, path string, mode uint32) error 
 		return err
 	}
 
-	writerLock.Lock()
-	defer writerLock.Unlock()
+	fs.indexMu.Lock()
+	defer fs.indexMu.Unlock()
 
 	rec, err := ms.GetFile(ctx, path)
 	if err != nil {
@@ -39,8 +39,8 @@ func (fs *VirtualFS) Utimens(ctx context.Context, path string, atime, mtime time
 		return err
 	}
 
-	writerLock.Lock()
-	defer writerLock.Unlock()
+	fs.indexMu.Lock()
+	defer fs.indexMu.Unlock()
 
 	rec, err := ms.GetFile(ctx, path)
 	if err != nil {
@@ -78,8 +78,8 @@ func (fs *VirtualFS) Symlink(ctx context.Context, target, link string) error {
 		return err
 	}
 
-	writerLock.Lock()
-	defer writerLock.Unlock()
+	fs.indexMu.Lock()
+	defer fs.indexMu.Unlock()
 
 	if _, exists := fs.nodeIndex[link]; exists {
 		return fmt.Errorf("Symlink: %s already exists", link)
@@ -183,8 +183,8 @@ func (fs *VirtualFS) CreateExclusive(ctx context.Context, path string, mode uint
 		return err
 	}
 
-	writerLock.Lock()
-	defer writerLock.Unlock()
+	fs.indexMu.Lock()
+	defer fs.indexMu.Unlock()
 
 	now := time.Now()
 	created, err := ms.CreateFileExclusive(ctx, FileRecord{

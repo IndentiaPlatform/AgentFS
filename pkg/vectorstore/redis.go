@@ -19,17 +19,11 @@ import (
 	"gitlab.lvm.local/indentia/agentfs/pkg/vfs"
 )
 
-// Redis key schema — see plan section "Componenten: Redis adapter".
+// DefaultKeyPrefix is the Redis keyspace root. Override via RedisConfig.Tenant
+// to isolate multiple agent-pods on the same Redis (keys become
+// agentfs:<tenant>:file:..., agentfs:<tenant>:changes, ...).
 const (
-	redisKeyPrefix  = "agentfs:"
-	redisKeyTree    = redisKeyPrefix + "tree"     // gzipped JSON PathTree
-	redisKeyFile    = redisKeyPrefix + "file:"    // file:<slug> → Hash
-	redisKeyChunk   = redisKeyPrefix + "chunk:"   // chunk:<slug>:<idx> → Hash
-	redisKeyChunks  = redisKeyPrefix + "chunks:"  // chunks:<slug> → Set of chunk IDs
-	redisKeyLazy    = redisKeyPrefix + "lazy:"    // lazy:<slug> → Hash
-	redisKeyChanges = redisKeyPrefix + "changes"  // Stream
-	redisIdxChunks  = redisKeyPrefix + "idx:chunks"
-
+	DefaultKeyPrefix   = "agentfs:"
 	redisChangesMaxLen = 100000
 )
 
@@ -40,6 +34,18 @@ type RedisAdapter struct {
 	// hasFTIndex is true when RediSearch is available and the FT index is ensured.
 	// Unit tests against miniredis set this to false and search ops fall back to naive scan.
 	hasFTIndex bool
+
+	// Per-instance key namespace. When tenant == "" these fall back to
+	// "agentfs:...". When tenant == "alpha" they become "agentfs:alpha:...".
+	keyPrefix    string
+	keyTree      string
+	keyFile      string // "<prefix>file:"
+	keyChunk     string // "<prefix>chunk:"
+	keyChunks    string // "<prefix>chunks:"
+	keyLazy      string // "<prefix>lazy:"
+	keyLock      string // "<prefix>lock:"
+	keyChanges   string
+	idxChunksKey string
 }
 
 // RedisConfig holds configuration for the Redis adapter.
@@ -49,6 +55,9 @@ type RedisConfig struct {
 	DB        int           // logical DB
 	Dimension int           // embedding dimension (for HNSW index)
 	Timeout   time.Duration // request timeout (default 10s)
+	// Tenant isolates keys on a shared Redis: keys become "agentfs:<tenant>:...".
+	// Leave empty for the single-tenant default "agentfs:..." namespace.
+	Tenant string
 	// DisableFTIndex skips FT.CREATE at startup (useful for miniredis or vanilla Redis).
 	DisableFTIndex bool
 }
@@ -81,7 +90,23 @@ func NewRedisAdapter(cfg RedisConfig) (*RedisAdapter, error) {
 		return nil, fmt.Errorf("redis ping: %w", err)
 	}
 
-	a := &RedisAdapter{rc: rc, dimension: cfg.Dimension}
+	prefix := DefaultKeyPrefix
+	if t := strings.TrimSpace(cfg.Tenant); t != "" {
+		prefix = DefaultKeyPrefix + strings.Trim(t, ":") + ":"
+	}
+	a := &RedisAdapter{
+		rc:           rc,
+		dimension:    cfg.Dimension,
+		keyPrefix:    prefix,
+		keyTree:      prefix + "tree",
+		keyFile:      prefix + "file:",
+		keyChunk:     prefix + "chunk:",
+		keyChunks:    prefix + "chunks:",
+		keyLazy:      prefix + "lazy:",
+		keyLock:      prefix + "lock:",
+		keyChanges:   prefix + "changes",
+		idxChunksKey: prefix + "idx:chunks",
+	}
 
 	if !cfg.DisableFTIndex {
 		if err := a.ensureFTIndex(ctx); err != nil {
@@ -118,19 +143,25 @@ func isUnknownCommandErr(err error) bool {
 		strings.Contains(msg, "module")
 }
 
-// slugKey returns the Redis key for a file's chunks-set.
-func chunksSetKey(slug string) string { return redisKeyChunks + slug }
+// ChunksSetKey returns the Redis key for a file's chunks-set (exported for the indexer).
+func (a *RedisAdapter) chunksSetKey(slug string) string { return a.keyChunks + slug }
 
 // fileKey returns the Redis hash key for a file's metadata+content.
-func fileKey(slug string) string { return redisKeyFile + slug }
+func (a *RedisAdapter) fileKey(slug string) string { return a.keyFile + slug }
 
 // chunkKey returns the Redis hash key for a single chunk.
-func chunkKey(slug string, idx int) string {
-	return fmt.Sprintf("%s%s:%d", redisKeyChunk, slug, idx)
+func (a *RedisAdapter) chunkKey(slug string, idx int) string {
+	return fmt.Sprintf("%s%s:%d", a.keyChunk, slug, idx)
 }
 
 // lazyKey returns the Redis hash key for a lazy pointer.
-func lazyKey(slug string) string { return redisKeyLazy + slug }
+func (a *RedisAdapter) lazyKey(slug string) string { return a.keyLazy + slug }
+
+// KeyPrefix exposes the active prefix so the indexer can key vkfs:... correctly.
+func (a *RedisAdapter) KeyPrefix() string { return a.keyPrefix }
+
+// ChangesStream exposes the change-stream key.
+func (a *RedisAdapter) ChangesStream() string { return a.keyChanges }
 
 // Compile-time assertion that RedisAdapter satisfies VectorStore.
 var _ vfs.VectorStore = (*RedisAdapter)(nil)
@@ -153,13 +184,13 @@ func (a *RedisAdapter) UpsertPathTree(ctx context.Context, tree vfs.PathTree) er
 		return fmt.Errorf("gzip close: %w", err)
 	}
 
-	return a.rc.Set(ctx, redisKeyTree, buf.Bytes(), 0).Err()
+	return a.rc.Set(ctx, a.keyTree, buf.Bytes(), 0).Err()
 }
 
 // GetPathTree loads and decompresses the PathTree from agentfs:tree.
 // Returns an empty (but non-nil) tree if the key does not exist, so `agentfs-admin init` can bootstrap.
 func (a *RedisAdapter) GetPathTree(ctx context.Context) (vfs.PathTree, error) {
-	data, err := a.rc.Get(ctx, redisKeyTree).Bytes()
+	data, err := a.rc.Get(ctx, a.keyTree).Bytes()
 	if err == redis.Nil {
 		return vfs.PathTree{}, fmt.Errorf("PathTree not found - run agentfs-admin init first")
 	}
@@ -195,7 +226,7 @@ func (a *RedisAdapter) UpsertChunks(ctx context.Context, chunks []vfs.Chunk) err
 
 	pipe := a.rc.TxPipeline()
 	for _, c := range chunks {
-		key := chunkKey(c.PageSlug, c.ChunkIndex)
+		key := a.chunkKey(c.PageSlug, c.ChunkIndex)
 		fields := map[string]interface{}{
 			"id":          c.ID,
 			"page_slug":   c.PageSlug,
@@ -213,7 +244,7 @@ func (a *RedisAdapter) UpsertChunks(ctx context.Context, chunks []vfs.Chunk) err
 			fields["metadata"] = string(mdJSON)
 		}
 		pipe.HSet(ctx, key, fields)
-		pipe.SAdd(ctx, chunksSetKey(c.PageSlug), c.ChunkIndex)
+		pipe.SAdd(ctx, a.chunksSetKey(c.PageSlug), c.ChunkIndex)
 	}
 
 	if _, err := pipe.Exec(ctx); err != nil {
@@ -224,7 +255,7 @@ func (a *RedisAdapter) UpsertChunks(ctx context.Context, chunks []vfs.Chunk) err
 
 // GetChunksByPage fetches all chunks for a file, sorted by chunk_index ascending.
 func (a *RedisAdapter) GetChunksByPage(ctx context.Context, pageSlug string) ([]vfs.Chunk, error) {
-	indices, err := a.rc.SMembers(ctx, chunksSetKey(pageSlug)).Result()
+	indices, err := a.rc.SMembers(ctx, a.chunksSetKey(pageSlug)).Result()
 	if err != nil {
 		return nil, fmt.Errorf("redis SMEMBERS %s: %w", pageSlug, err)
 	}
@@ -239,7 +270,7 @@ func (a *RedisAdapter) GetChunksByPage(ctx context.Context, pageSlug string) ([]
 		if convErr != nil {
 			return nil, fmt.Errorf("bad chunk index %q in set: %w", idxStr, convErr)
 		}
-		cmds[i] = pipe.HGetAll(ctx, chunkKey(pageSlug, idx))
+		cmds[i] = pipe.HGetAll(ctx, a.chunkKey(pageSlug, idx))
 	}
 	if _, err := pipe.Exec(ctx); err != nil {
 		return nil, fmt.Errorf("redis pipeline HGETALL: %w", err)
@@ -279,7 +310,7 @@ func (a *RedisAdapter) GetChunksByPage(ctx context.Context, pageSlug string) ([]
 
 // DeleteChunksByPage removes every chunk-hash and the set itself.
 func (a *RedisAdapter) DeleteChunksByPage(ctx context.Context, pageSlug string) error {
-	indices, err := a.rc.SMembers(ctx, chunksSetKey(pageSlug)).Result()
+	indices, err := a.rc.SMembers(ctx, a.chunksSetKey(pageSlug)).Result()
 	if err != nil {
 		return fmt.Errorf("redis SMEMBERS: %w", err)
 	}
@@ -289,9 +320,9 @@ func (a *RedisAdapter) DeleteChunksByPage(ctx context.Context, pageSlug string) 
 		if convErr != nil {
 			continue
 		}
-		pipe.Del(ctx, chunkKey(pageSlug, idx))
+		pipe.Del(ctx, a.chunkKey(pageSlug, idx))
 	}
-	pipe.Del(ctx, chunksSetKey(pageSlug))
+	pipe.Del(ctx, a.chunksSetKey(pageSlug))
 	if _, err := pipe.Exec(ctx); err != nil {
 		return fmt.Errorf("redis pipeline DeleteChunksByPage: %w", err)
 	}
@@ -326,12 +357,12 @@ func (a *RedisAdapter) UpsertLazyPointer(ctx context.Context, pointer vfs.LazyPo
 		"external_url": pointer.ExternalURL,
 		"size":         pointer.Size,
 	}
-	return a.rc.HSet(ctx, lazyKey(pointer.PageSlug), fields).Err()
+	return a.rc.HSet(ctx, a.lazyKey(pointer.PageSlug), fields).Err()
 }
 
 // GetLazyPointer returns (nil, nil) when no lazy pointer exists for the slug — matches SQLite/Zilliz semantics.
 func (a *RedisAdapter) GetLazyPointer(ctx context.Context, pageSlug string) (*vfs.LazyPointer, error) {
-	m, err := a.rc.HGetAll(ctx, lazyKey(pageSlug)).Result()
+	m, err := a.rc.HGetAll(ctx, a.lazyKey(pageSlug)).Result()
 	if err != nil {
 		return nil, fmt.Errorf("redis HGETALL lazy: %w", err)
 	}
