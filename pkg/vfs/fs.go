@@ -86,7 +86,20 @@ type VirtualFS struct {
 	// the 1-3ms compile + walk cost each call.
 	regexMu    sync.Mutex
 	regexCache map[string]*regexp.Regexp
+
+	// originID identifies this process when publishing change events. The
+	// remote-change consumer skips events whose Origin matches this so we
+	// don't reload the tree as a reaction to our own writes.
+	originID string
 }
+
+// SetOrigin records the pod-unique identifier that gets stamped onto every
+// outgoing ChangeEvent. Empty string means "no origin" (used by tests and
+// pre-multipod-aware callers).
+func (fs *VirtualFS) SetOrigin(id string) { fs.originID = id }
+
+// Origin returns the configured pod-unique identifier (may be empty).
+func (fs *VirtualFS) Origin() string { return fs.originID }
 
 // VectorStore exposes the backing store. Used by the FUSE layer to access
 // MutableStore capabilities on the same backend when available.
@@ -630,36 +643,29 @@ func (fs *VirtualFS) Ingest(ctx context.Context, localDir string, agentfsPath st
 }
 
 // ensureDirInTree adds directory nodes to the tree for a given path and all parents.
-func ensureDirInTree(tree *PathTree, dirPath string) {
-	if dirPath == "/" {
-		// Ensure root exists
-		if _, ok := tree.Nodes["/"]; !ok {
-			tree.Nodes["/"] = VirtualNode{
-				Path:  "/",
-				Name:  "/",
-				IsDir: true,
-			}
-		}
-		return
+// Returns the slice of nodes that were NEWLY created (so callers can push the
+// minimum delta to a remote backend without re-sending the entire tree).
+func ensureDirInTree(tree *PathTree, dirPath string) []VirtualNode {
+	var added []VirtualNode
+
+	if _, ok := tree.Nodes["/"]; !ok {
+		root := VirtualNode{Path: "/", Name: "/", IsDir: true}
+		tree.Nodes["/"] = root
+		added = append(added, root)
+	}
+	if dirPath == "/" || dirPath == "" {
+		return added
 	}
 
 	parts := strings.Split(strings.Trim(dirPath, "/"), "/")
 	current := ""
 	for _, part := range parts {
-		parent := current
 		current = current + "/" + part
-
 		if _, ok := tree.Nodes[current]; !ok {
-			tree.Nodes[current] = VirtualNode{
-				Path:  current,
-				Name:  part,
-				IsDir: true,
-			}
-		}
-
-		// Also ensure parent exists
-		if parent == "" {
-			ensureDirInTree(tree, "/")
+			n := VirtualNode{Path: current, Name: part, IsDir: true}
+			tree.Nodes[current] = n
+			added = append(added, n)
 		}
 	}
+	return added
 }

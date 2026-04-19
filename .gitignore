@@ -40,3 +40,8 @@ articles/*
 
 # Cortex local settings (personal overrides)
 .cortex/settings.local.json
+
+# Bench/test scratch (created by scripts/multipod-*.sh into the bind mount)
+.bench-cfg.yaml
+.tmp-cfg.yaml
+dump.rdb

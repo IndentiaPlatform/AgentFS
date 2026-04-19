@@ -11,7 +11,7 @@
 FROM docker.io/library/golang:1.26
 
 RUN apt-get update && apt-get install -y --no-install-recommends \
-      fuse3 libfuse3-dev pkg-config git redis-tools redis-server \
+      fuse libfuse-dev fuse3 libfuse3-dev pkg-config git redis-tools redis-server \
     && rm -rf /var/lib/apt/lists/*
 
 WORKDIR /src

@@ -89,15 +89,17 @@ func (fs *VirtualFS) Put(ctx context.Context, path string, content []byte, mode 
 	}
 
 	// Update in-memory PathTree.
-	fs.ensureParents(path)
-	fs.tree.Nodes[path] = VirtualNode{
+	newParents := fs.ensureParents(path)
+	node := VirtualNode{
 		Path:    path,
 		Name:    filepath.Base(path),
 		IsDir:   false,
 		Size:    int64(len(content)),
 		ModTime: mtime,
 	}
-	if err := fs.vectorStore.UpsertPathTree(ctx, fs.tree); err != nil {
+	fs.tree.Nodes[path] = node
+	upserts := append(newParents, node)
+	if err := ms.ApplyTreeDelta(ctx, upserts, nil); err != nil {
 		return fmt.Errorf("Put: persist tree: %w", err)
 	}
 	fs.buildIndexes()
@@ -105,6 +107,7 @@ func (fs *VirtualFS) Put(ctx context.Context, path string, content []byte, mode 
 	return ms.PublishChange(ctx, ChangeEvent{
 		Op: "write", Slug: path, Type: NodeTypeFile,
 		Size: rec.Size, Mode: mode, Mtime: mtime,
+		Origin: fs.originID,
 	})
 }
 
@@ -139,12 +142,12 @@ func (fs *VirtualFS) Delete(ctx context.Context, path string) error {
 	}
 
 	delete(fs.tree.Nodes, path)
-	if err := fs.vectorStore.UpsertPathTree(ctx, fs.tree); err != nil {
+	if err := ms.DeleteNode(ctx, path); err != nil {
 		return fmt.Errorf("Delete: persist tree: %w", err)
 	}
 	fs.buildIndexes()
 
-	return ms.PublishChange(ctx, ChangeEvent{Op: op, Slug: path})
+	return ms.PublishChange(ctx, ChangeEvent{Op: op, Slug: path, Origin: fs.originID})
 }
 
 // Rename moves a file or directory.
@@ -170,6 +173,10 @@ func (fs *VirtualFS) Rename(ctx context.Context, oldPath, newPath string) error 
 		return fmt.Errorf("Rename: source not found: %s", oldPath)
 	}
 
+	var (
+		treeUpserts []VirtualNode
+		treeDeletes []string
+	)
 	if node.IsDir {
 		// Rewrite every descendant path in the tree.
 		prefix := strings.TrimRight(oldPath, "/") + "/"
@@ -202,7 +209,9 @@ func (fs *VirtualFS) Rename(ctx context.Context, oldPath, newPath string) error 
 		}
 		for p, n := range updates {
 			fs.tree.Nodes[p] = n
+			treeUpserts = append(treeUpserts, n)
 		}
+		treeDeletes = append(treeDeletes, removals...)
 	} else {
 		if err := ms.RenameFile(ctx, oldPath, newPath); err != nil {
 			return fmt.Errorf("Rename: %w", err)
@@ -211,15 +220,18 @@ func (fs *VirtualFS) Rename(ctx context.Context, oldPath, newPath string) error 
 		node.Name = filepath.Base(newPath)
 		delete(fs.tree.Nodes, oldPath)
 		fs.tree.Nodes[newPath] = node
+		treeDeletes = append(treeDeletes, oldPath)
+		treeUpserts = append(treeUpserts, node)
 	}
 
-	fs.ensureParents(newPath)
-	if err := fs.vectorStore.UpsertPathTree(ctx, fs.tree); err != nil {
+	newParents := fs.ensureParents(newPath)
+	treeUpserts = append(treeUpserts, newParents...)
+	if err := ms.ApplyTreeDelta(ctx, treeUpserts, treeDeletes); err != nil {
 		return fmt.Errorf("Rename: persist tree: %w", err)
 	}
 	fs.buildIndexes()
 
-	return ms.PublishChange(ctx, ChangeEvent{Op: "rename", Slug: newPath, PrevSlug: oldPath})
+	return ms.PublishChange(ctx, ChangeEvent{Op: "rename", Slug: newPath, PrevSlug: oldPath, Origin: fs.originID})
 }
 
 // Mkdir creates a directory entry. Idempotent when the directory already exists.
@@ -253,16 +265,18 @@ func (fs *VirtualFS) Mkdir(ctx context.Context, path string, mode uint32) error 
 		return fmt.Errorf("Mkdir: persist dir: %w", err)
 	}
 
-	fs.ensureParents(path)
-	fs.tree.Nodes[path] = VirtualNode{
+	newParents := fs.ensureParents(path)
+	dirNode := VirtualNode{
 		Path: path, Name: filepath.Base(path), IsDir: true, ModTime: now,
 	}
-	if err := fs.vectorStore.UpsertPathTree(ctx, fs.tree); err != nil {
+	fs.tree.Nodes[path] = dirNode
+	upserts := append(newParents, dirNode)
+	if err := ms.ApplyTreeDelta(ctx, upserts, nil); err != nil {
 		return fmt.Errorf("Mkdir: persist tree: %w", err)
 	}
 	fs.buildIndexes()
 
-	return ms.PublishChange(ctx, ChangeEvent{Op: "mkdir", Slug: path, Type: NodeTypeDir, Mode: mode, Mtime: now})
+	return ms.PublishChange(ctx, ChangeEvent{Op: "mkdir", Slug: path, Type: NodeTypeDir, Mode: mode, Mtime: now, Origin: fs.originID})
 }
 
 // Rmdir is a thin alias for Delete on a directory, providing posix-symmetric naming.
@@ -277,12 +291,14 @@ func (fs *VirtualFS) Rmdir(ctx context.Context, path string) error {
 	return fs.Delete(ctx, path)
 }
 
-// ensureParents creates directory nodes for all ancestors of path.
-func (fs *VirtualFS) ensureParents(path string) {
+// ensureParents creates directory nodes for all ancestors of path. Returns
+// the slice of nodes that were newly created so callers can include them in
+// the per-mutation tree delta sent to Redis.
+func (fs *VirtualFS) ensureParents(path string) []VirtualNode {
 	if fs.tree.Nodes == nil {
 		fs.tree.Nodes = make(map[string]VirtualNode)
 	}
-	ensureDirInTree(&fs.tree, filepath.Dir(path))
+	return ensureDirInTree(&fs.tree, filepath.Dir(path))
 }
 
 // ReadFileRaw returns a file's byte-exact stored content.

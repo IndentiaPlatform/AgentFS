@@ -107,7 +107,7 @@ grep -r hello /mnt/agentfs
 
 | Redis key                     | Type    | Purpose                                           |
 |-------------------------------|---------|---------------------------------------------------|
-| `agentfs:tree`                | String  | gzipped JSON PathTree (loaded in-memory at boot)  |
+| `agentfs:tree`                | Hash    | one field per path → JSON `VirtualNode`; reserved field `:meta:` holds version + metadata. Atomic per-node mutations (`HSET`/`HDEL`) — no full-tree CAS needed. Legacy gzipped-JSON String format auto-migrated on first read. |
 | `agentfs:file:<slug>`         | Hash    | type/mode/size/mtime + byte-exact content blob    |
 | `agentfs:chunk:<slug>:<idx>`  | Hash    | text + float32 embedding blob + metadata          |
 | `agentfs:chunks:<slug>`       | Set     | index of chunk-IDs per file                       |
@@ -303,11 +303,133 @@ consumer-group (`agentfs-cortex-indexer`). It:
 Scale by running more replicas in the same consumer-group — Redis load-balances
 events. Each agent-pod is stateless; the only durable state is Redis.
 
-## Multi-pod git caveats
+## Why mount instead of clone
 
-AgentFS is designed so N agent pods can share one Redis-backed workspace, but
-git's own concurrency assumptions don't always match that. Read this before
-putting multiple pods on the same repo.
+The biggest practical win for agent deployments is *not* the steady-state
+read/write latency — it's eliminating the cold-start cost of getting a
+working tree onto a fresh pod.
+
+A typical agent-pod cold start without AgentFS:
+
+```
+git clone <repo>          10–60 s   (depends on size + network)
+npm/go/cargo install      30–300 s  (model is idle, paying for nothing)
+warm caches               5–30 s
+```
+
+With AgentFS the same pod just mounts:
+
+```
+agentfs-mount /mnt/agentfs   ~3 s    (FUSE handshake + first PathTree HGETALL)
+work begins                  immediately on shared, already-populated tree
+```
+
+Secondary wins that fall out of the same architecture:
+
+- **No tree divergence.** Pod A and Pod B see the same working tree without a
+  push/pull dance — cross-pod sync propagates within ~50 ms (debounced).
+- **No disk-quota bloat.** 100 agent pods sharing one 10 GB workspace beats
+  100 × 10 GB clones on 100 emptyDirs.
+- **Janitor does `git fetch` once.** All pods see the new refs via cross-pod
+  sync — no N× upstream pulls.
+- **Restart-tolerant context.** Pod-restart loses no working state; everything
+  is in Redis.
+- **Worktree split for builds.** Keep `.git` on the mount (refs/objects shared)
+  but put the working tree on emptyDir/ext4 so `go build`, `npm install`,
+  `cargo` write build artifacts to node-local disk.
+
+### `git worktree add` cost (1000 files / 1102 objects, 5-pod test)
+
+| Scenario | trial 1 | trial 2 | trial 3 | vs ext4 |
+|---|---|---|---|---|
+| `.git` on AgentFS, working tree on `/scratch` (ext4) — recommended fast-path | 2.83 s | 4.11 s | 12.62 s | ~270× |
+| Both `.git` and working tree on AgentFS | 22.40 s | 19.58 s | 23.83 s | ~900× |
+| Baseline: everything on ext4 | 0.03 s | 0.02 s | 0.02 s | 1× |
+
+Recommendation for agent pods: always use the split layout. The ~6 s
+worktree creation happens once per pod and is followed by minutes-to-hours
+of actual work — the cost is negligible compared to a fresh clone.
+
+### 5-pod concurrency overhead (2000 files / 200 dirs, optimised build)
+
+All five pods run the same workload concurrently against the shared mount.
+Per-pod wall-clock + min/p50/max across pods, vs the same workload on a
+single pod:
+
+| Workload | per-pod (5 concurrent) | min | p50 | max | vs single-pod |
+|---|---|---|---|---|---|
+| `find -type f` | 0.06 / 0.05 / 0.06 / 0.06 / 0.06 | 0.05 | 0.06 | 0.06 | ~2× (was 0.03 s) |
+| `ls -laR` (cold) | 1.05 / 1.41 / 0.93 / 0.83 / 0.92 | 0.83 | 0.93 | 1.41 | iso (was 1.06 s) |
+| `stat 500 files` | 0.36 / 0.37 / 0.36 / 0.37 / 0.37 | 0.36 | 0.37 | 0.37 | ~2× (was 0.19 s) |
+| Cross-pod sync settle (2000 new files) | — | — | 2 s | — | — |
+
+Per-pod times are tightly clustered (`stat500` spread is 0.36–0.37 s), so
+the system scales without one pod starving another. The ~2× overhead on
+`find` and `stat500` is shared Redis contention, not lock contention in our
+layer.
+
+Reproducible via:
+
+```bash
+bash scripts/multipod-latency-bench.sh   # latency under 5-pod concurrency
+bash scripts/multipod-test.sh            # cross-pod visibility + concurrency regression
+```
+
+## Multi-pod operation
+
+AgentFS is built so N agent pods can share one Redis-backed workspace and see
+each other's writes within ~50 ms.
+
+### Cross-pod sync
+
+Each `agentfs-mount` process runs a goroutine that tails `agentfs:changes`
+with its own consumer group (`agentfs-mount-<originID>`, created at the stream
+tip so historic events aren't replayed). When a remote pod publishes a write,
+the watcher reloads the PathTree from Redis (`HGETALL agentfs:tree`) under the
+mount's index lock and invalidates the affected entries in the FUSE attr +
+dentry caches. Self-writes are skipped via the `Origin` field on every
+`ChangeEvent` — the publishing pod stamps a per-process random ID
+(`hostname-pid-rand`) and the watcher drops events whose `Origin` matches its
+own.
+
+Reload + invalidation are debounced over 50 ms so a burst of remote writes
+collapses into one `HGETALL`. Tree reload acquires the index write-lock
+*after* the network read completes, so concurrent local reads only block
+during the in-memory swap.
+
+```
+pod-A: write /a.txt → HSET tree /a.txt … → XADD changes {origin:A, slug:/a.txt}
+pod-B: XREADGROUP …                       → reload tree (HGETALL)
+                                          → InvalidateRemote("/a.txt", parent)
+                                          → next stat() on pod-B sees /a.txt
+```
+
+End-to-end visibility verified by [`scripts/multipod-test.sh`](./scripts/multipod-test.sh)
+(5 pods × 1 mount, shared Redis): cross-pod reads, N-way visibility,
+concurrent writes to disjoint paths (250/250 land), and `git worktree`
+branches all propagate.
+
+### Atomic PathTree mutations
+
+The legacy "load whole tree → modify → write whole tree" pattern was
+last-writer-wins under concurrent multi-pod writes (5 pods × 50 files →
+~50/250 survived). Today every mutation is a single atomic Redis op:
+
+| Mount op  | Redis call(s)                      |
+|-----------|------------------------------------|
+| `Put`     | `HSET agentfs:tree <path> …` (+ new parent dirs in one `TxPipeline`) |
+| `Mkdir`   | `HSET agentfs:tree <path> …` (+ parents)                              |
+| `Delete`  | `HDEL agentfs:tree <path>`                                            |
+| `Rename`  | `TxPipeline HDEL old + HSET new` for each affected descendant         |
+| `Symlink` | `HSET agentfs:tree <link> …`                                          |
+
+No CAS / WATCH / Lua needed — Redis hash field operations are already atomic.
+`UpsertPathTree` (full replace) is now used only by `agentfs-admin init` and
+the legacy-format migration.
+
+### Git caveats
+
+The two remaining git-specific gotchas under multi-pod operation:
 
 - **Serialise `git gc`**. Don't let multiple pods run `git gc` on the same
   mount: gc rewrites `.git/objects/pack/` and concurrent gc across pods can
@@ -315,12 +437,6 @@ putting multiple pods on the same repo.
   - set `gc.auto=0` globally and let the [janitor](./cmd/agentfs-janitor)
     perform gc on a schedule (single leader via Redis lock), or
   - pin gc to one pod only and disable on the others.
-- **PathTree contention on bursty commits**. Five pods doing `git add && git
-  commit` simultaneously all write distinct blobs under `.git/objects/` (no
-  file-level overlap), but each update also mutates `agentfs:tree`. There is
-  no CAS on tree writes today, so under high contention you can observe
-  missing directory entries. Mitigation for production: add a `WATCH`/`MULTI`
-  retry loop around tree mutations, or funnel commits through the janitor.
 - **`.git` on the mount, working tree on emptyDir** — fast-path for build-
   heavy workloads. Git worktrees support this split natively:
   `.git/worktrees/<pod>/gitdir` points at the pod's working copy, and the
@@ -358,7 +474,20 @@ make test                      # unit tests for pkg/... + internal/...
 make test-redis                # miniredis-backed adapter tests only
 make test-integration-redis    # real Redis Stack (needs :6389)
 make fuse-test-docker          # build + smoke the FUSE mount in Linux container
+bash scripts/multipod-test.sh  # 5-pod cross-visibility + concurrency regression test
 ```
+
+Latency micro-benchmarks for the regex-cache, mkdir-dedupe, and ChangeEvent
+allocator-pool tweaks live in `pkg/vfs/regex_cache_bench_test.go` and
+`pkg/trigrep/optimisations_bench_test.go`:
+
+```bash
+go test -bench=. -benchmem -run=^$ ./pkg/vfs/... ./pkg/trigrep/...
+```
+
+End-to-end FUSE latency (Getattr-heavy workloads on a populated mount) is
+exercised by [`scripts/fuse-latency-bench.sh`](./scripts/fuse-latency-bench.sh)
+inside the dev-fuse container.
 
 ```
 agentfs/

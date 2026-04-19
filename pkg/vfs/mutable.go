@@ -41,6 +41,12 @@ type ChangeEvent struct {
 	Mode     uint32    `json:"mode,omitempty"`
 	Mtime    time.Time `json:"mtime,omitempty"`
 	At       time.Time `json:"at"` // event wall-clock time
+
+	// Origin identifies the pod that emitted the event. Cross-pod consumers
+	// (the FUSE PathTree refresher in particular) skip events whose Origin
+	// matches their own — those are self-writes already reflected in the
+	// in-memory index. Zero value means unknown / pre-multipod-aware writer.
+	Origin string `json:"origin,omitempty"`
 }
 
 // MutableStore is the superset of VectorStore needed by the FUSE write-path.
@@ -72,4 +78,12 @@ type MutableStore interface {
 	// PublishChange emits an event to the change stream. Used by the write path to
 	// trigger async Cortex indexing.
 	PublishChange(ctx context.Context, event ChangeEvent) error
+
+	// PathTree per-node mutations. These are atomic at the Redis level (HSET /
+	// HDEL on the agentfs:tree hash) and replace the legacy "GET tree → modify
+	// → SET tree" pattern that silently dropped concurrent writes between
+	// pods. ApplyTreeDelta runs both in one transaction pipeline.
+	UpsertNode(ctx context.Context, node VirtualNode) error
+	DeleteNode(ctx context.Context, path string) error
+	ApplyTreeDelta(ctx context.Context, upserts []VirtualNode, deletes []string) error
 }

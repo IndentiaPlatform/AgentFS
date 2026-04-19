@@ -29,7 +29,7 @@ func (fs *VirtualFS) Chmod(ctx context.Context, path string, mode uint32) error 
 	if err := ms.UpsertFile(ctx, *rec); err != nil {
 		return fmt.Errorf("Chmod: %w", err)
 	}
-	return ms.PublishChange(ctx, ChangeEvent{Op: "chmod", Slug: path, Mode: mode})
+	return ms.PublishChange(ctx, ChangeEvent{Op: "chmod", Slug: path, Mode: mode, Origin: fs.originID})
 }
 
 // Utimens updates access + modification timestamps.
@@ -52,6 +52,7 @@ func (fs *VirtualFS) Utimens(ctx context.Context, path string, atime, mtime time
 	if !atime.IsZero() {
 		rec.Atime = atime
 	}
+	mtimeChanged := false
 	if !mtime.IsZero() {
 		rec.Mtime = mtime
 		// Propagate to in-memory PathTree so ls/stat see the change without reloading.
@@ -59,12 +60,18 @@ func (fs *VirtualFS) Utimens(ctx context.Context, path string, atime, mtime time
 			n.ModTime = mtime
 			fs.tree.Nodes[path] = n
 			fs.buildIndexes()
+			mtimeChanged = true
 		}
 	}
 	if err := ms.UpsertFile(ctx, *rec); err != nil {
 		return fmt.Errorf("Utimens: %w", err)
 	}
-	return ms.PublishChange(ctx, ChangeEvent{Op: "utimens", Slug: path, Mtime: rec.Mtime})
+	if mtimeChanged {
+		if err := ms.UpsertNode(ctx, fs.tree.Nodes[path]); err != nil {
+			return fmt.Errorf("Utimens: persist tree node: %w", err)
+		}
+	}
+	return ms.PublishChange(ctx, ChangeEvent{Op: "utimens", Slug: path, Mtime: rec.Mtime, Origin: fs.originID})
 }
 
 // Symlink creates a symlink at link pointing to target. Target is stored verbatim
@@ -98,8 +105,8 @@ func (fs *VirtualFS) Symlink(ctx context.Context, target, link string) error {
 		return fmt.Errorf("Symlink: persist: %w", err)
 	}
 
-	fs.ensureParents(link)
-	fs.tree.Nodes[link] = VirtualNode{
+	newParents := fs.ensureParents(link)
+	linkNode := VirtualNode{
 		Path:    link,
 		Name:    filepath.Base(link),
 		IsDir:   false,
@@ -110,12 +117,14 @@ func (fs *VirtualFS) Symlink(ctx context.Context, target, link string) error {
 			"target": target,
 		},
 	}
-	if err := fs.vectorStore.UpsertPathTree(ctx, fs.tree); err != nil {
+	fs.tree.Nodes[link] = linkNode
+	upserts := append(newParents, linkNode)
+	if err := ms.ApplyTreeDelta(ctx, upserts, nil); err != nil {
 		return fmt.Errorf("Symlink: persist tree: %w", err)
 	}
 	fs.buildIndexes()
 
-	return ms.PublishChange(ctx, ChangeEvent{Op: "symlink", Slug: link, Type: NodeTypeSymlink, Mtime: now})
+	return ms.PublishChange(ctx, ChangeEvent{Op: "symlink", Slug: link, Type: NodeTypeSymlink, Mtime: now, Origin: fs.originID})
 }
 
 // Readlink returns the target of a symlink.
@@ -200,16 +209,18 @@ func (fs *VirtualFS) CreateExclusive(ctx context.Context, path string, mode uint
 		return ErrExists
 	}
 
-	fs.ensureParents(path)
-	fs.tree.Nodes[path] = VirtualNode{
+	newParents := fs.ensureParents(path)
+	node := VirtualNode{
 		Path: path, Name: filepath.Base(path), IsDir: false, ModTime: now,
 	}
-	if err := fs.vectorStore.UpsertPathTree(ctx, fs.tree); err != nil {
+	fs.tree.Nodes[path] = node
+	upserts := append(newParents, node)
+	if err := ms.ApplyTreeDelta(ctx, upserts, nil); err != nil {
 		return fmt.Errorf("CreateExclusive: persist tree: %w", err)
 	}
 	fs.buildIndexes()
 
-	return ms.PublishChange(ctx, ChangeEvent{Op: "write", Slug: path, Type: NodeTypeFile, Mode: mode, Mtime: now})
+	return ms.PublishChange(ctx, ChangeEvent{Op: "write", Slug: path, Type: NodeTypeFile, Mode: mode, Mtime: now, Origin: fs.originID})
 }
 
 // Lock acquires an advisory lock. The returned token must be passed back to Unlock.

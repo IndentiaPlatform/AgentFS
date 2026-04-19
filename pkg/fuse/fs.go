@@ -162,6 +162,29 @@ func (f *AgentFuse) Shutdown() {
 	f.cancel()
 }
 
+// InvalidateRemote drops attr/dentry caches for a single ChangeEvent emitted
+// by another pod. Called by the cross-pod ChangeWatcher after it has reloaded
+// the in-memory PathTree. We invalidate:
+//   - the affected path itself (its attrs may have changed),
+//   - its parent directory's readdir listing (a child appeared/vanished),
+//   - on rename, both old and new paths,
+//   - on rmdir/recursive delete, every descendant via prefix invalidation.
+//
+// The function is safe to call from any goroutine.
+func (f *AgentFuse) InvalidateRemote(ev vfs.ChangeEvent) {
+	switch ev.Op {
+	case "rmdir":
+		f.invalidatePrefix(ev.Slug)
+	case "rename":
+		if ev.PrevSlug != "" {
+			f.invalidatePrefix(ev.PrevSlug)
+		}
+		f.invalidatePrefix(ev.Slug)
+	default:
+		f.invalidateCaches(ev.Slug)
+	}
+}
+
 // allocFH returns a fresh 64-bit file handle.
 func (f *AgentFuse) allocFH() uint64 {
 	return atomic.AddUint64(&f.nextFH, 1)

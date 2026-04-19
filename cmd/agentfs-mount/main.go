@@ -12,6 +12,8 @@ package main
 
 import (
 	"context"
+	"crypto/rand"
+	"encoding/hex"
 	"flag"
 	"fmt"
 	"log"
@@ -28,6 +30,18 @@ import (
 	"gitlab.lvm.local/indentia/agentfs/pkg/vectorstore"
 	"gitlab.lvm.local/indentia/agentfs/pkg/vfs"
 )
+
+// podOriginID returns a process-unique identifier stamped onto every
+// outgoing ChangeEvent so the cross-pod sync watcher can skip self-writes.
+func podOriginID() string {
+	host, _ := os.Hostname()
+	if host == "" {
+		host = "agentfs"
+	}
+	var b [4]byte
+	_, _ = rand.Read(b[:])
+	return fmt.Sprintf("%s-%d-%s", host, os.Getpid(), hex.EncodeToString(b[:]))
+}
 
 func main() {
 	var (
@@ -58,6 +72,8 @@ func main() {
 	}
 
 	fs := vfs.NewVirtualFS(store, nil, embedder)
+	originID := podOriginID()
+	fs.SetOrigin(originID)
 	if err := fs.Init(context.Background()); err != nil {
 		log.Fatalf("VFS init: %v", err)
 	}
@@ -124,6 +140,25 @@ func main() {
 				log.Printf("trigrep indexer exited: %v", err)
 			}
 		}()
+	}
+
+	// Cross-pod sync: tail agentfs:changes, reload PathTree on remote events,
+	// invalidate FUSE caches for the affected paths. Without this loop the
+	// mount only sees its own writes.
+	if ra, ok := store.(*vectorstore.RedisAdapter); ok {
+		watcher := vfs.NewChangeWatcher(fs, ra.Client(), vfs.ChangeWatcherConfig{
+			Stream:    ra.ChangesStream(),
+			OriginID:  originID,
+			OnApplied: agentfs.InvalidateRemote,
+		})
+		go func() {
+			if err := watcher.Run(context.Background()); err != nil && err != context.Canceled {
+				log.Printf("agentfs sync watcher exited: %v", err)
+			}
+		}()
+		log.Printf("cross-pod sync active  origin=%s", originID)
+	} else {
+		log.Printf("cross-pod sync skipped — vectorstore is not redis")
 	}
 
 	host := fuselib.NewFileSystemHost(agentfs)
