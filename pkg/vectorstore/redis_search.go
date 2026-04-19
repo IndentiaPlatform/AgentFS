@@ -7,12 +7,12 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/ZeroZ-lab/vkfs/pkg/vfs"
+	"gitlab.lvm.local/indentia/agentfs/pkg/vfs"
 )
 
 // ensureFTIndex creates the RediSearch index used for text + vector search.
 // Schema:
-//   prefix "vkfs:chunk:"
+//   prefix "agentfs:chunk:"
 //   TEXT    text                (weighted 1.0, phonetic off)
 //   TAG     page_slug           SEPARATOR "/"   (enables "prefix" search via tag)
 //   NUMERIC chunk_index SORTABLE
@@ -281,7 +281,7 @@ func ftSearchEntries(raw interface{}) ([]map[string]string, error) {
 // searchTextFallback scans every file's chunks and matches the literal substring.
 // Path-prefix filtering is applied before the scan. Slow but correct.
 func (a *RedisAdapter) searchTextFallback(ctx context.Context, pattern string, filter vfs.PathFilter, limit int) ([]vfs.Chunk, error) {
-	// Find candidate slugs by scanning set keys vkfs:chunks:*
+	// Find candidate slugs by scanning set keys agentfs:chunks:*
 	var candidates []string
 	iter := a.rc.Scan(ctx, 0, redisKeyChunks+"*", 0).Iterator()
 	for iter.Next(ctx) {

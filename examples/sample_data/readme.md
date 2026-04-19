@@ -12,5 +12,5 @@ that provides Unix-like filesystem commands over vector databases.
 
 ## Getting Started
 
-Install VKFS and run `vkfs-admin init` to set up your knowledge base.
+Install VKFS and run `agentfs-admin init` to set up your knowledge base.
 Then use `vkfs ingest <dir> <path>` to import files.

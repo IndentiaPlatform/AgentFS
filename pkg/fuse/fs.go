@@ -18,7 +18,7 @@ import (
 
 	fuselib "github.com/winfsp/cgofuse/fuse"
 
-	"github.com/ZeroZ-lab/vkfs/pkg/vfs"
+	"gitlab.lvm.local/indentia/agentfs/pkg/vfs"
 )
 
 // openFile tracks per-FH state: pending writes, dirty flag, pre-loaded read content.
@@ -31,8 +31,8 @@ type openFile struct {
 	excl     bool // true when created via O_EXCL
 }
 
-// VKFuse is the cgofuse filesystem adapter.
-type VKFuse struct {
+// AgentFuse is the cgofuse filesystem adapter.
+type AgentFuse struct {
 	fuselib.FileSystemBase
 
 	vfs        *vfs.VirtualFS
@@ -44,10 +44,10 @@ type VKFuse struct {
 	openMap  map[uint64]*openFile
 }
 
-// New creates a VKFuse wrapping the given VirtualFS. The caller owns the VFS lifecycle.
-func New(vfs *vfs.VirtualFS) *VKFuse {
+// New creates a AgentFuse wrapping the given VirtualFS. The caller owns the VFS lifecycle.
+func New(vfs *vfs.VirtualFS) *AgentFuse {
 	ctx, cancel := context.WithCancel(context.Background())
-	return &VKFuse{
+	return &AgentFuse{
 		vfs:     vfs,
 		bgCtx:   ctx,
 		cancel:  cancel,
@@ -56,28 +56,28 @@ func New(vfs *vfs.VirtualFS) *VKFuse {
 }
 
 // Shutdown cancels background contexts; call on unmount.
-func (f *VKFuse) Shutdown() {
+func (f *AgentFuse) Shutdown() {
 	f.cancel()
 }
 
 // allocFH returns a fresh 64-bit file handle.
-func (f *VKFuse) allocFH() uint64 {
+func (f *AgentFuse) allocFH() uint64 {
 	return atomic.AddUint64(&f.nextFH, 1)
 }
 
-func (f *VKFuse) putOpen(fh uint64, of *openFile) {
+func (f *AgentFuse) putOpen(fh uint64, of *openFile) {
 	f.mu.Lock()
 	f.openMap[fh] = of
 	f.mu.Unlock()
 }
 
-func (f *VKFuse) getOpen(fh uint64) *openFile {
+func (f *AgentFuse) getOpen(fh uint64) *openFile {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	return f.openMap[fh]
 }
 
-func (f *VKFuse) dropOpen(fh uint64) *openFile {
+func (f *AgentFuse) dropOpen(fh uint64) *openFile {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	of := f.openMap[fh]

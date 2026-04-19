@@ -9,8 +9,8 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"github.com/ZeroZ-lab/vkfs/pkg/vectorstore"
-	"github.com/ZeroZ-lab/vkfs/pkg/vfs"
+	"gitlab.lvm.local/indentia/agentfs/pkg/vectorstore"
+	"gitlab.lvm.local/indentia/agentfs/pkg/vfs"
 )
 
 func newTestFS(t *testing.T) *vfs.VirtualFS {

@@ -1,4 +1,4 @@
-module github.com/ZeroZ-lab/vkfs
+module gitlab.lvm.local/indentia/agentfs
 
 go 1.26.1
 

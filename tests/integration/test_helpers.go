@@ -8,8 +8,8 @@ import (
 
 	"github.com/stretchr/testify/require"
 
-	"github.com/ZeroZ-lab/vkfs/pkg/vectorstore"
-	"github.com/ZeroZ-lab/vkfs/pkg/vfs"
+	"gitlab.lvm.local/indentia/agentfs/pkg/vectorstore"
+	"gitlab.lvm.local/indentia/agentfs/pkg/vfs"
 )
 
 // Test helper functions for setting up test fixtures
@@ -141,7 +141,7 @@ func setupTimeoutEmbedder(t *testing.T, timeout time.Duration) vfs.EmbeddingProv
 	return &MockTimeoutEmbedder{timeout: timeout}
 }
 
-// runVKFSAdminInit runs vkfs-admin init command
+// runVKFSAdminInit runs agentfs-admin init command
 func runVKFSAdminInit(ctx context.Context, store vectorstore.VectorStore) error {
 	// Initialize empty PathTree with root node
 	tree := vfs.PathTree{
@@ -211,7 +211,7 @@ func writeTestConfig(t *testing.T, config string) {
 	configPath := t.TempDir() + "/config.yaml"
 	err := os.WriteFile(configPath, []byte(config), 0644)
 	require.NoError(t, err)
-	t.Setenv("VKFS_CONFIG", configPath)
+	t.Setenv("AGENTFS_CONFIG", configPath)
 }
 
 // captureVKFSLogs captures log output from vkfs commands

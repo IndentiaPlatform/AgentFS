@@ -1,13 +1,13 @@
-# Multi-stage build for VKFS.
+# Multi-stage build for IndentiaAgentFS.
 #
 # Stages:
-#   builder   — compiles the non-FUSE binaries (vkfs, vkfs-admin, vkfs-indexer)
+#   builder   — compiles the non-FUSE binaries (agentfs, agentfs-admin, agentfs-indexer)
 #   runtime   — slim runtime image with the three non-FUSE binaries
-#   mount     — separate image that adds vkfs-mount (requires fuse3 headers at build time, libfuse3 at runtime)
+#   mount     — separate image that adds agentfs-mount (requires fuse3 headers at build time, libfuse3 at runtime)
 #
 # Build examples:
-#   buildah bud --target runtime -t quay.lvm.local/lvmit/vkfs:latest .
-#   buildah bud --target mount   -t quay.lvm.local/lvmit/vkfs-mount:latest .
+#   buildah bud --target runtime -t quay.lvm.local/lvmit/agentfs:latest .
+#   buildah bud --target mount   -t quay.lvm.local/lvmit/agentfs-mount:latest .
 
 ARG GO_VERSION=1.26
 
@@ -18,17 +18,17 @@ COPY go.mod go.sum ./
 RUN go mod download
 COPY . .
 ENV CGO_ENABLED=0
-RUN go build -trimpath -ldflags='-s -w' -o /out/vkfs         ./cmd/vkfs
-RUN go build -trimpath -ldflags='-s -w' -o /out/vkfs-admin   ./cmd/vkfs-admin
-RUN go build -trimpath -ldflags='-s -w' -o /out/vkfs-indexer ./cmd/vkfs-indexer
+RUN go build -trimpath -ldflags='-s -w' -o /out/agentfs         ./cmd/agentfs
+RUN go build -trimpath -ldflags='-s -w' -o /out/agentfs-admin   ./cmd/agentfs-admin
+RUN go build -trimpath -ldflags='-s -w' -o /out/agentfs-indexer ./cmd/agentfs-indexer
 
 # -------- runtime (non-FUSE) --------
 FROM gcr.io/distroless/static-debian12 AS runtime
-COPY --from=builder /out/vkfs         /usr/local/bin/vkfs
-COPY --from=builder /out/vkfs-admin   /usr/local/bin/vkfs-admin
-COPY --from=builder /out/vkfs-indexer /usr/local/bin/vkfs-indexer
+COPY --from=builder /out/agentfs         /usr/local/bin/agentfs
+COPY --from=builder /out/agentfs-admin   /usr/local/bin/agentfs-admin
+COPY --from=builder /out/agentfs-indexer /usr/local/bin/agentfs-indexer
 USER 65532:65532
-ENTRYPOINT ["/usr/local/bin/vkfs-indexer"]
+ENTRYPOINT ["/usr/local/bin/agentfs-indexer"]
 
 # -------- mount-builder (with FUSE) --------
 FROM docker.io/library/golang:${GO_VERSION} AS mount-builder
@@ -40,13 +40,13 @@ COPY go.mod go.sum ./
 RUN go mod download
 COPY . .
 ENV CGO_ENABLED=1
-RUN go build -tags=fuse -trimpath -ldflags='-s -w' -o /out/vkfs-mount ./cmd/vkfs-mount
+RUN go build -tags=fuse -trimpath -ldflags='-s -w' -o /out/agentfs-mount ./cmd/agentfs-mount
 
 # -------- mount runtime --------
 FROM docker.io/library/debian:bookworm-slim AS mount
 RUN apt-get update && apt-get install -y --no-install-recommends \
       fuse3 libfuse3-3 ca-certificates \
     && rm -rf /var/lib/apt/lists/*
-COPY --from=mount-builder /out/vkfs-mount /usr/local/bin/vkfs-mount
+COPY --from=mount-builder /out/agentfs-mount /usr/local/bin/agentfs-mount
 # /dev/fuse must be present at runtime; the container needs CAP_SYS_ADMIN.
-ENTRYPOINT ["/usr/local/bin/vkfs-mount"]
+ENTRYPOINT ["/usr/local/bin/agentfs-mount"]

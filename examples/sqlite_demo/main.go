@@ -19,8 +19,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/ZeroZ-lab/vkfs/pkg/vectorstore"
-	"github.com/ZeroZ-lab/vkfs/pkg/vfs"
+	"gitlab.lvm.local/indentia/agentfs/pkg/vectorstore"
+	"gitlab.lvm.local/indentia/agentfs/pkg/vfs"
 )
 
 // mockEmbedder returns deterministic fake embeddings for demo purposes.

@@ -8,25 +8,25 @@ import (
 
 	"github.com/spf13/cobra"
 
-	"github.com/ZeroZ-lab/vkfs/internal/config"
-	"github.com/ZeroZ-lab/vkfs/pkg/embedding"
-	"github.com/ZeroZ-lab/vkfs/pkg/vectorstore"
-	"github.com/ZeroZ-lab/vkfs/pkg/vfs"
+	"gitlab.lvm.local/indentia/agentfs/internal/config"
+	"gitlab.lvm.local/indentia/agentfs/pkg/embedding"
+	"gitlab.lvm.local/indentia/agentfs/pkg/vectorstore"
+	"gitlab.lvm.local/indentia/agentfs/pkg/vfs"
 )
 
 var configPath string
 
 var rootCmd = &cobra.Command{
-	Use:   "vkfs-admin",
-	Short: "VKFS administration tool",
-	Long:  `Administrative commands for VKFS (Virtual Knowledge File System)`,
+	Use:   "agentfs-admin",
+	Short: "IndentiaAgentFS administration tool",
+	Long:  `Administrative commands for VKFS (IndentiaAgentFS — agent-scale virtual filesystem)`,
 }
 
 var initCmd = &cobra.Command{
 	Use:   "init",
 	Short: "Initialize VKFS - create empty PathTree with root node",
 	Long: `Initialize the VKFS knowledge base by creating an empty PathTree
-with a root node in the vector database. Run this once before using vkfs commands.`,
+with a root node in the vector database. Run this once before using agentfs commands.`,
 	RunE: func(cmd *cobra.Command, args []string) error {
 		cfg, err := loadConfig()
 		if err != nil {
@@ -71,9 +71,9 @@ with a root node in the vector database. Run this once before using vkfs command
 		fmt.Printf("  Backend: %s\n", cfg.VectorStore.Backend)
 		fmt.Printf("  Target: %s\n", backendTarget(cfg))
 		fmt.Printf("  Embedding: %s\n", tree.Metadata["embedding_model"])
-		fmt.Println("\nYou can now use vkfs commands:")
-		fmt.Println("  vkfs ls /")
-		fmt.Println("  vkfs stat /")
+		fmt.Println("\nYou can now use agentfs commands:")
+		fmt.Println("  agentfs ls /")
+		fmt.Println("  agentfs stat /")
 
 		return nil
 	},
@@ -119,7 +119,7 @@ func getEmbeddingModel(cfg *config.Config) string {
 }
 
 func init() {
-	rootCmd.PersistentFlags().StringVar(&configPath, "config", "", "path to config.yaml (defaults to $VKFS_CONFIG or ~/.vkfs/config.yaml)")
+	rootCmd.PersistentFlags().StringVar(&configPath, "config", "", "path to config.yaml (defaults to $AGENTFS_CONFIG or ~/.agentfs/config.yaml)")
 	rootCmd.AddCommand(initCmd)
 }
 

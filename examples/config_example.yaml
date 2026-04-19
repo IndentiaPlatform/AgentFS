@@ -1,10 +1,10 @@
-# VKFS Configuration Examples
+# IndentiaAgentFS Configuration Examples
 
 # --- SQLite (local, zero dependencies) ---
 vectorstore:
   backend: sqlite
   sqlite:
-    path: "~/.vkfs/vkfs.db"
+    path: "~/.agentfs/vkfs.db"
 
 embedding:
   provider: siliconflow

@@ -1,13 +1,13 @@
 //go:build fuse
 // +build fuse
 
-// vkfs-mount mounts a VKFS backed by Redis at the given mountpoint.
+// agentfs-mount mounts a VKFS backed by Redis at the given mountpoint.
 //
-// Build:  go build -tags=fuse ./cmd/vkfs-mount
-// Run:    vkfs-mount --config ~/.vkfs/config.yaml /mnt/vkfs
+// Build:  go build -tags=fuse ./cmd/agentfs-mount
+// Run:    agentfs-mount --config ~/.agentfs/config.yaml /mnt/agentfs
 //
 // Extra FUSE options can be passed after `--`, e.g.:
-//   vkfs-mount /mnt/vkfs -- -o allow_other -o auto_unmount
+//   agentfs-mount /mnt/agentfs -- -o allow_other -o auto_unmount
 package main
 
 import (
@@ -19,21 +19,21 @@ import (
 
 	fuselib "github.com/winfsp/cgofuse/fuse"
 
-	"github.com/ZeroZ-lab/vkfs/internal/config"
-	"github.com/ZeroZ-lab/vkfs/pkg/embedding"
-	vkfuse "github.com/ZeroZ-lab/vkfs/pkg/fuse"
-	"github.com/ZeroZ-lab/vkfs/pkg/vectorstore"
-	"github.com/ZeroZ-lab/vkfs/pkg/vfs"
+	"gitlab.lvm.local/indentia/agentfs/internal/config"
+	"gitlab.lvm.local/indentia/agentfs/pkg/embedding"
+	vkfuse "gitlab.lvm.local/indentia/agentfs/pkg/fuse"
+	"gitlab.lvm.local/indentia/agentfs/pkg/vectorstore"
+	"gitlab.lvm.local/indentia/agentfs/pkg/vfs"
 )
 
 func main() {
 	var (
-		cfgPath = flag.String("config", "", "path to config.yaml (defaults to $VKFS_CONFIG or ~/.vkfs/config.yaml)")
+		cfgPath = flag.String("config", "", "path to config.yaml (defaults to $AGENTFS_CONFIG or ~/.agentfs/config.yaml)")
 	)
 	flag.Parse()
 
 	if flag.NArg() < 1 {
-		fmt.Fprintln(os.Stderr, "usage: vkfs-mount [--config PATH] MOUNTPOINT [-- FUSE_OPTS]")
+		fmt.Fprintln(os.Stderr, "usage: agentfs-mount [--config PATH] MOUNTPOINT [-- FUSE_OPTS]")
 		os.Exit(2)
 	}
 	mountpoint := flag.Arg(0)
@@ -59,10 +59,10 @@ func main() {
 		log.Fatalf("VFS init: %v", err)
 	}
 
-	vkfs := vkfuse.New(fs)
-	defer vkfs.Shutdown()
+	agentfs := vkfuse.New(fs)
+	defer agentfs.Shutdown()
 
-	host := fuselib.NewFileSystemHost(vkfs)
+	host := fuselib.NewFileSystemHost(agentfs)
 	host.SetCapReaddirPlus(true)
 	log.Printf("mounting VKFS at %s", mountpoint)
 	if !host.Mount(mountpoint, fuseArgs) {

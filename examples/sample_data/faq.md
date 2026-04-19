@@ -3,7 +3,7 @@
 ## General
 
 **Q: What is VKFS?**
-A: VKFS (Virtual Knowledge File System) provides Unix-like filesystem commands
+A: VKFS (IndentiaAgentFS — agent-scale virtual filesystem) provides Unix-like filesystem commands
 over vector databases. It lets AI agents navigate and search knowledge bases
 using familiar commands like ls, cat, grep, and search.
 
@@ -62,7 +62,7 @@ millions of chunks with indexed search.
 ## Troubleshooting
 
 **Q: "PathTree not found" error**
-A: Run `vkfs-admin init` to create the initial PathTree.
+A: Run `agentfs-admin init` to create the initial PathTree.
 
 **Q: "unsupported vectorstore backend" error**
 A: Check that `backend` in config.yaml is set to "sqlite", "zilliz", "milvus",

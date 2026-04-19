@@ -12,7 +12,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"github.com/ZeroZ-lab/vkfs/pkg/vfs"
+	"gitlab.lvm.local/indentia/agentfs/pkg/vfs"
 )
 
 // These tests require a real Redis Stack instance (RediSearch loaded).
@@ -20,10 +20,10 @@ import (
 //   docker run --rm -d -p 6389:6379 redis/redis-stack-server:latest
 //   go test -tags=integration -run TestRedisIntegration ./pkg/vectorstore/
 //
-// The address defaults to localhost:6389 but can be overridden via VKFS_TEST_REDIS_ADDR.
+// The address defaults to localhost:6389 but can be overridden via AGENTFS_TEST_REDIS_ADDR.
 
 func testRedisAddr() string {
-	if v := os.Getenv("VKFS_TEST_REDIS_ADDR"); v != "" {
+	if v := os.Getenv("AGENTFS_TEST_REDIS_ADDR"); v != "" {
 		return v
 	}
 	return "localhost:6389"
@@ -43,7 +43,7 @@ func newIntegrationAdapter(t *testing.T, dim int) *RedisAdapter {
 
 	t.Cleanup(func() {
 		ctx := context.Background()
-		// Drop the FT index + all vkfs:* keys to isolate tests.
+		// Drop the FT index + all agentfs:* keys to isolate tests.
 		_ = a.rc.Do(ctx, "FT.DROPINDEX", redisIdxChunks).Err()
 		iter := a.rc.Scan(ctx, 0, redisKeyPrefix+"*", 0).Iterator()
 		var toDel []string

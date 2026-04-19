@@ -28,7 +28,7 @@ cd "$PROJECT_DIR"
 
 # Build binaries
 go build -o "$DEMO_DIR/vkfs_bin" ./cmd/vkfs 2>/dev/null
-go build -o "$DEMO_DIR/vkfs-admin" ./cmd/vkfs-admin 2>/dev/null
+go build -o "$DEMO_DIR/agentfs-admin" ./cmd/agentfs-admin 2>/dev/null
 
 # Config
 cat > "$DEMO_DIR/config.yaml" <<YAML
@@ -48,12 +48,12 @@ YAML
 rm -f "$DEMO_DIR/vkfs.db"
 
 # Init + Ingest
-VKFS_CONFIG="$DEMO_DIR/config.yaml" "$DEMO_DIR/vkfs-admin" init 2>&1 | sed 's/^/  /'
-VKFS_CONFIG="$DEMO_DIR/config.yaml" "$DEMO_DIR/vkfs" ingest "$PROJECT_DIR/examples/sample_data" /docs 2>&1 | sed 's/^/  /'
+AGENTFS_CONFIG="$DEMO_DIR/config.yaml" "$DEMO_DIR/agentfs-admin" init 2>&1 | sed 's/^/  /'
+AGENTFS_CONFIG="$DEMO_DIR/config.yaml" "$DEMO_DIR/vkfs" ingest "$PROJECT_DIR/examples/sample_data" /docs 2>&1 | sed 's/^/  /'
 echo ""
 
 echo "[2/3] Knowledge base ready:"
-VKFS_CONFIG="$DEMO_DIR/config.yaml" "$DEMO_DIR/vkfs" ls /docs 2>&1 | sed 's/^/  /'
+AGENTFS_CONFIG="$DEMO_DIR/config.yaml" "$DEMO_DIR/vkfs" ls /docs 2>&1 | sed 's/^/  /'
 echo ""
 
 # --- Create wrapper that Claude can call directly ---
@@ -61,7 +61,7 @@ cat > "$DEMO_DIR/vkfs" <<'WRAPPER'
 #!/bin/bash
 # VKFS wrapper - runs vkfs with demo config
 SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
-export VKFS_CONFIG="$SCRIPT_DIR/config.yaml"
+export AGENTFS_CONFIG="$SCRIPT_DIR/config.yaml"
 exec "$SCRIPT_DIR/vkfs_bin" "$@"
 WRAPPER
 

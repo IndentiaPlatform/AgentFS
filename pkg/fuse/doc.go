@@ -8,7 +8,7 @@
 // Because the FUSE headers are not available in every environment, all FUSE-
 // dependent code is guarded by the `fuse` build tag. Build the mount binary with:
 //
-//	go build -tags=fuse ./cmd/vkfs-mount
+//	go build -tags=fuse ./cmd/agentfs-mount
 //
 // The library (pkg/vfs, pkg/vectorstore, pkg/indexer) builds without the tag and
 // is fully testable in environments without FUSE.

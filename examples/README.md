@@ -47,7 +47,7 @@ Demo using Zilliz Cloud Serverless + SiliconFlow embeddings. Requires API keys.
 ```bash
 export ZILLIZ_API_KEY="your-zilliz-key"
 export SILICONFLOW_API_KEY="your-siliconflow-key"
-go run ./cmd/vkfs-admin init
+go run ./cmd/agentfs-admin init
 go run examples/zilliz_cloud_demo/main.go
 ```
 

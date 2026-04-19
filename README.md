@@ -1,350 +1,213 @@
 <div align="center">
 
-# VKFS
+# IndentiaAgentFS
 
-**Virtual Knowledge File System**
-
-Unix-like filesystem commands over vector databases, built for AI agents.
-
-[![Go Reference](https://pkg.go.dev/badge/github.com/ZeroZ-lab/vkfs.svg)](https://pkg.go.dev/github.com/ZeroZ-lab/vkfs)
-[![Go Report Card](https://goreportcard.com/badge/github.com/ZeroZ-lab/vkfs)](https://goreportcard.com/report/github.com/ZeroZ-lab/vkfs)
-[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
+**A POSIX filesystem for AI coding agents, backed by Redis and indexed into Cortex.**
 
 </div>
 
 ---
 
-VKFS gives AI agents a filesystem interface to vector databases. Instead of dealing with embeddings, vector queries, and metadata filters directly, agents use familiar commands: `ls`, `cat`, `grep`, `find`, `search`.
+IndentiaAgentFS gives AI coding agents a real filesystem mount (`/mnt/agentfs`) with
+sub-millisecond reads/writes, while asynchronously streaming every change into
+[Cortex](https://gitlab.lvm.local/indentia/cortex) for deep semantic + graph search.
+
+The agent uses ordinary tools — `cat`, `grep`, `rg`, `find`, `git`, its own
+Edit/Write tools — and simultaneously gets MCP-level queries like
+`search_codebase`, `get_dependency_path`, `get_why` on the same corpus.
+
+```
+┌────────── agent pod ──────────┐        ┌──────────── cortex ────────────┐
+│  Claude Code / Cursor / …     │        │  /api/ingest/corpus/text       │
+│          │ POSIX              │        │  MCP: search_codebase,         │
+│          ▼                    │        │       get_dependency_path, …   │
+│   /mnt/agentfs  (FUSE)        │        └────────────┬───────────────────┘
+│          │                    │                     │
+│          ▼                    │                     │
+│   agentfs-mount  (cgofuse)    │                     │
+│          │ Go calls           │                     │
+│          ▼                    │                     │
+│   pkg/vfs.VirtualFS           │                     │
+│          │                    │                     │
+│          ▼                    │        ┌─── agentfs-indexer ─────┐
+│   Redis Stack  ◄──────────────┼────────┤  XREADGROUP consumer-   │
+│   • file:<slug>  hash         │        │  group, debounce 2s,    │
+│   • chunk:<slug>:<i> hash     │        │  POST to Cortex         │
+│   • HNSW vector index         │        └─────────────────────────┘
+│   • changes  Redis Stream     │
+└───────────────────────────────┘
+```
+
+## Why
+
+A coding agent wants two things at once:
+
+1. **A fast, familiar filesystem** — so it can `grep`, stream files, and run
+   `git`, `go build`, `npm install` exactly the way a human would. Micro-VM
+   sandboxes take ~45s to boot and cost real money per session.
+2. **A deep semantic index** — so it can ask "why does this module exist?",
+   "what depends on X?", "where is dead code?". That needs LLM-expensive
+   indexing that can't be on the hot path.
+
+IndentiaAgentFS splits the two:
+
+- **Hot path**: Redis Stack. `ls` and `stat` are in-memory; `cat` is one
+  `HGETALL`; writes are one `MULTI`/`EXEC` round-trip. Sub-ms at agent scale.
+- **Cold path**: an async indexer consumes the Redis change-stream, debounces
+  rapid writes, and pushes to Cortex where the LLM-heavy work happens.
+
+The agent never waits for indexing. Cortex is eventually consistent (~1–3s).
+
+## Quick start (local)
 
 ```bash
-vkfs ingest ./docs /docs          # import files
-vkfs ls /docs                     # list contents
-vkfs cat /docs/readme.md          # read file
-vkfs search "deployment guide" /  # semantic search
+# 1. Hot store
+brew install redis     # or: docker run --rm -d -p 6379:6379 redis/redis-stack-server:latest
+redis-server --daemonize yes
+
+# 2. FUSE userspace (macOS)
+brew tap macos-fuse-t/cask && brew install --cask fuse-t
+# Linux: apt install fuse3 libfuse3-dev
+
+# 3. Build
+make build          # agentfs, agentfs-admin, agentfs-indexer
+make build-mount    # agentfs-mount  (needs FUSE headers, uses -tags=fuse)
+
+# 4. Config (BWS refs optional)
+cp config.example.yaml ~/.agentfs/config.yaml
+
+# 5. Bootstrap the empty PathTree in Redis
+./bin/agentfs-admin init
+
+# 6. Mount
+./bin/agentfs-mount /mnt/agentfs &
+
+# 7. (optional) Start the async Cortex indexer
+./bin/agentfs-indexer &
+
+# 8. Use it like any filesystem
+echo "hello" > /mnt/agentfs/a.md
+cat /mnt/agentfs/a.md
+grep -r hello /mnt/agentfs
 ```
 
-## Why VKFS
+## Data model
 
-AI agents need to navigate and search large knowledge bases. Current options require agents to understand vector DB APIs, embedding models, and chunk retrieval logic. VKFS abstracts all of that behind a Unix-like filesystem:
+| Redis key                     | Type    | Purpose                                           |
+|-------------------------------|---------|---------------------------------------------------|
+| `agentfs:tree`                | String  | gzipped JSON PathTree (loaded in-memory at boot)  |
+| `agentfs:file:<slug>`         | Hash    | type/mode/size/mtime + byte-exact content blob    |
+| `agentfs:chunk:<slug>:<idx>`  | Hash    | text + float32 embedding blob + metadata          |
+| `agentfs:chunks:<slug>`       | Set     | index of chunk-IDs per file                       |
+| `agentfs:lazy:<slug>`         | Hash    | external S3 pointer for large files               |
+| `agentfs:lock:<key>`          | String  | advisory lock (SETNX EX, Lua CAS release)         |
+| `agentfs:changes`             | Stream  | bounded change-stream for async indexing          |
+| `agentfs:idx:chunks`          | FT idx  | RediSearch: TEXT `text` + HNSW COSINE `embedding` |
 
-- **Zero-learning-curve interface** — `ls`, `cat`, `grep` work exactly as expected
-- **Semantic search built in** — `search "query" /path` handles embedding + vector similarity
-- **Pluggable backends** — SQLite for local dev, Zilliz/Milvus for production, **Redis Stack for agent-scale hot path + FUSE mount**
-- **Pluggable embeddings** — OpenAI, Cohere, SiliconFlow, or any OpenAI-compatible API
-- **Single binary** — No runtime dependencies, pure Go
+The **FileRecord blob is the byte-exact source of truth** for reads. Chunks are
+a secondary index for full-text + vector search only. (Regression caught by
+`TestVirtualFS_ByteExactReadback_TrailingNewline`: early versions read through
+the chunker and lost trailing `\n`, which NFS padded with `\x00`, breaking
+`git commit`.)
 
-## Agent mode: POSIX + Redis + Cortex
+## POSIX coverage
 
-VKFS can run as a real POSIX filesystem via FUSE, backed by Redis for sub-millisecond
-agent reads/writes, with async indexing into [Cortex](https://github.com/indentia/cortex) for
-deep semantic + graph queries. See [`deploy/k8s/README.md`](./deploy/k8s/README.md) for the
-scalable topology.
+| Band | Op class                                                | Status |
+|------|---------------------------------------------------------|--------|
+| A    | stat, readdir, open/read/release, create/write/truncate/flush/release, unlink, mkdir, rmdir, rename, chmod, utimens, statfs, fsync, access | ✅ |
+| B    | symlink/readlink, xattr (list/get/set/remove), O_EXCL via Create, advisory flock via AcquireLock/ReleaseLock | ✅ |
+| C    | hardlink, mknod, chown, ioctl                           | ENOSYS (by design) |
+
+Live-verified on FUSE-T: `echo`, `cat`, `mv` (editor save-pattern), `rm`,
+`chmod +x`, `ln -s`, `grep -r`, `mkdir`, and `git init/add/commit` against
+a repo inside the mount.
+
+## Storage backends
+
+The write path assumes **Redis Stack** (requires RediSearch + vector module).
+The read-only adapters from the upstream project still work for batch-ingest
+workflows:
+
+| Backend      | Read | Write | Search        | Config `backend:` |
+|--------------|:----:|:-----:|---------------|-------------------|
+| Redis Stack  |  ✅  |  ✅   | HNSW + TEXT   | `redis`           |
+| SQLite       |  ✅  |       | brute-force   | `sqlite`          |
+| Zilliz REST  |  ✅  |       | HNSW          | `zilliz`          |
+| Milvus gRPC  |  ✅  |       | HNSW          | `milvus`          |
+
+Only `redis` implements the `MutableStore` interface required by FUSE writes.
+
+## Cortex integration
+
+`agentfs-indexer` is a stateless consumer of `agentfs:changes` using a Redis
+consumer-group (`agentfs-cortex-indexer`). It:
+
+1. Reads up to 64 events at a time via `XREADGROUP BLOCK 5s`.
+2. Debounces per slug for `indexer.debounce_ms` (default 2s) — rapid saves
+   coalesce into one Cortex push.
+3. `POST /api/ingest/corpus/text` with the reassembled content and tags
+   `["agentfs", "<op>"]`.
+4. `XACK` on 2xx; retains pending on 5xx/network (retried on next loop).
+5. Skips empty files, dir-only events, and deletes.
+
+Scale by running more replicas in the same consumer-group — Redis load-balances
+events. Each agent-pod is stateless; the only durable state is Redis.
+
+## Kubernetes
+
+Reference manifests in [`deploy/k8s/`](./deploy/k8s/):
+
+- `redis-stack.yaml` — StatefulSet + headless Service, 50Gi PVC.
+- `agentfs-indexer.yaml` — Deployment (2+ replicas), ConfigMap, Secret.
+- `agent-pod-sample.yaml` — agent container + `agentfs-mount` sidecar with
+  `SYS_ADMIN`, `/dev/fuse` hostPath, and `mountPropagation: Bidirectional`.
+
+Build + push the image first:
 
 ```bash
-# 1. Start Redis Stack (hot store)
-docker run --rm -d -p 6379:6379 redis/redis-stack-server:latest
-
-# 2. Bootstrap empty VKFS tree
-make build
-./bin/vkfs-admin init --config config.yaml
-
-# 3. Start the FUSE mount (requires macFUSE or FUSE-T on macOS, fuse3 on Linux)
-make build-mount
-./bin/vkfs-mount --config config.yaml /mnt/vkfs &
-
-# 4. Start the async Cortex indexer
-./bin/vkfs-indexer --config config.yaml &
-
-# 5. Use it like any normal filesystem
-echo "hello" > /mnt/vkfs/a.md
-cat /mnt/vkfs/a.md
-grep -r hello /mnt/vkfs
+buildah bud --target runtime -t quay.lvm.local/lvmit/agentfs:latest .
+buildah bud --target mount   -t quay.lvm.local/lvmit/agentfs-mount:latest .
 ```
-
-Writes land in Redis immediately, are chunked and change-stream-published, and a few
-seconds later are available in Cortex for MCP queries like `search_codebase("hello")`
-from the agent.
-
-## Architecture
-
-```
-┌──────────────────────────────────────────────────┐
-│                    CLI / API                      │
-│          ls | cat | grep | find | search          │
-├──────────────────────────────────────────────────┤
-│                  VirtualFS                        │
-│  ┌─────────────┐  ┌────────────┐  ┌───────────┐ │
-│  │  PathTree    │  │  Chunker   │  │  Search   │ │
-│  │ (in-memory)  │  │            │  │           │ │
-│  └─────────────┘  └────────────┘  └───────────┘ │
-├──────────────┬──────────────┬────────────────────┤
-│ VectorStore  │   Embedding  │   ExternalStore    │
-│  Interface   │   Provider   │     (S3/Local)     │
-├──────────────┼──────────────┤                    │
-│ SQLite       │   OpenAI     │                    │
-│ Zilliz REST  │   Cohere     │                    │
-│ Milvus gRPC  │ SiliconFlow  │                    │
-│ Qdrant (WIP) │              │                    │
-└──────────────┴──────────────┴────────────────────┘
-```
-
-**Key design decisions:**
-
-- **Vector DB is the single source of truth** — PathTree, chunks, and metadata all live in the vector store. No separate metadata database.
-- **In-memory PathTree** — Loaded once at startup with a single network call. `ls`, `find`, `stat` are zero-latency.
-- **Chunk-based storage** — Files are split into paragraph-aware chunks (Markdown) or line-aware chunks (other text). Chunks are embedded and stored individually for granular retrieval.
-- **Two-stage grep** — BM25/text coarse filter from the vector store, then regex fine filter in memory.
-- **Lazy pointers** — Files exceeding a size threshold are stored in S3 with a pointer in the vector DB.
-
-## Quick Start
-
-### 1. Install
-
-```bash
-git clone https://github.com/ZeroZ-lab/vkfs.git
-cd vkfs
-make build
-```
-
-Binaries: `bin/vkfs`, `bin/vkfs-admin`
-
-### 2. Configure
-
-Create `~/.vkfs/config.yaml`. The simplest option is SQLite (no cloud services needed):
-
-```yaml
-vectorstore:
-  backend: sqlite
-  sqlite:
-    path: "~/.vkfs/vkfs.db"
-
-embedding:
-  provider: siliconflow
-  siliconflow:
-    api_key: "${SILICONFLOW_API_KEY}"
-    model: "BAAI/bge-m3"
-```
-
-For production, use Zilliz Cloud Serverless:
-
-```yaml
-vectorstore:
-  backend: zilliz
-  zilliz:
-    endpoint: "https://in03-xxx.serverless.aws-eu-central-1.cloud.zilliz.com"
-    api_key: "${ZILLIZ_API_KEY}"
-    collection: "vkfs_prod"
-
-embedding:
-  provider: openai
-  openai:
-    api_key: "${OPENAI_API_KEY}"
-    model: "text-embedding-3-small"
-```
-
-Set environment variables:
-
-```bash
-export SILICONFLOW_API_KEY="your-key"
-# or
-export ZILLIZ_API_KEY="your-key"
-export OPENAI_API_KEY="your-key"
-```
-
-See [examples/config_example.yaml](examples/config_example.yaml) for all backend and provider combinations.
-
-### 3. Initialize
-
-```bash
-bin/vkfs-admin init
-```
-
-### 4. Use
-
-```bash
-# Import local files
-bin/vkfs ingest ./my-docs /docs
-
-# Navigate
-bin/vkfs ls /
-bin/vkfs ls /docs
-bin/vkfs stat /docs/readme.md
-
-# Read
-bin/vkfs cat /docs/readme.md
-
-# Search
-bin/vkfs find / -name "*.md"
-bin/vkfs grep "authentication" /docs
-bin/vkfs search "how to deploy" /docs --top-k 5
-```
-
-## CLI Reference
-
-### `vkfs` — Filesystem Commands
-
-| Command | Usage | Network Calls | Description |
-|---------|-------|---------------|-------------|
-| `ls` | `vkfs ls [path]` | 0 | List directory contents (in-memory) |
-| `stat` | `vkfs stat <path>` | 0 | Show file/directory metadata (in-memory) |
-| `find` | `vkfs find <path> -name <pattern>` | 0 | Find files matching glob pattern (in-memory) |
-| `cat` | `vkfs cat <path>` | 1 | Reassemble and display file from chunks |
-| `grep` | `vkfs grep <pattern> <path>` | 1 | Text search (BM25 + regex two-stage filter) |
-| `search` | `vkfs search <query> <path>` | 2 | Semantic search (embed + vector similarity) |
-| `ingest` | `vkfs ingest <dir> <vkfs-path>` | N | Import local files: read, chunk, embed, store |
-
-### `vkfs-admin` — Administration
-
-| Command | Usage | Description |
-|---------|-------|-------------|
-| `init` | `vkfs-admin init` | Create empty PathTree with root `/` in vector DB |
-
-## Supported Backends
-
-### Vector Stores
-
-| Backend | Type | Status | Use Case |
-|---------|------|--------|----------|
-| **SQLite** | Local | Stable | Development, single-machine, offline |
-| **Zilliz Cloud Serverless** | Cloud (REST) | Stable | Production, serverless scale |
-| **Milvus Cloud Dedicated** | Cloud (gRPC) | Beta | Production, low-latency gRPC |
-| **Qdrant** | Cloud/Self-hosted | Planned | Alternative vector DB |
-
-### Embedding Providers
-
-| Provider | Models | Dimensions | Notes |
-|----------|--------|------------|-------|
-| **SiliconFlow** | `BAAI/bge-m3` | 1024 | Cost-effective, multilingual |
-| **OpenAI** | `text-embedding-3-small` | 1536 | Default, high quality |
-| **OpenAI** | `text-embedding-3-large` | 3072 | Maximum quality |
-| **Cohere** | `embed-english-v3.0` | 1024 | English-focused |
-| **OpenAI-compatible** | Any | Auto-detect | Via `base_url` config |
-
-## Go API
-
-VKFS is designed to be used as a Go library:
-
-```go
-package main
-
-import (
-    "context"
-
-    "github.com/ZeroZ-lab/vkfs/internal/config"
-    "github.com/ZeroZ-lab/vkfs/pkg/embedding"
-    "github.com/ZeroZ-lab/vkfs/pkg/vectorstore"
-    "github.com/ZeroZ-lab/vkfs/pkg/vfs"
-)
-
-func main() {
-    ctx := context.Background()
-
-    // Load config
-    cfg, _ := config.LoadDefault()
-
-    // Create providers (factory pattern)
-    embedder, _ := embedding.NewFromConfig(cfg)
-    store, _ := vectorstore.NewFromConfig(cfg, embedder.Dimension())
-
-    // Create filesystem
-    fs := vfs.NewVirtualFS(store, nil, embedder)
-    fs.Init(ctx)
-
-    // Use it
-    nodes, _ := fs.Ls("/")
-    content, _ := fs.Cat(ctx, "/docs/readme.md")
-    hits, _ := fs.Search(ctx, "deployment guide", "/", 10)
-}
-```
-
-### Key Interfaces
-
-```go
-// VectorStore — implemented by SQLite, Zilliz REST, Milvus gRPC
-type VectorStore interface {
-    UpsertPathTree(ctx context.Context, tree PathTree) error
-    GetPathTree(ctx context.Context) (PathTree, error)
-    UpsertChunks(ctx context.Context, chunks []Chunk) error
-    GetChunksByPage(ctx context.Context, pageSlug string) ([]Chunk, error)
-    DeleteChunksByPage(ctx context.Context, pageSlug string) error
-    SearchText(ctx context.Context, pattern string, filter PathFilter, limit int) ([]Chunk, error)
-    SearchVector(ctx context.Context, queryVec []float32, filter PathFilter, topK int) ([]SearchHit, error)
-    // ...
-}
-
-// EmbeddingProvider — implemented by OpenAI, Cohere, SiliconFlow
-type EmbeddingProvider interface {
-    Embed(ctx context.Context, text string) ([]float32, error)
-    EmbedBatch(ctx context.Context, texts []string) ([][]float32, error)
-    Dimension() int
-}
-```
-
-## Examples
-
-| Example | Backend | Dependencies | Run |
-|---------|---------|-------------|-----|
-| [SQLite Demo](examples/sqlite_demo/) | SQLite | None | `go run examples/sqlite_demo/main.go` |
-| [Milvus Cloud Demo](examples/milvus_demo/) | Milvus gRPC | API keys | `MILVUS_ENDPOINT=... go run examples/milvus_demo/main.go` |
-| [Zilliz Cloud Demo](examples/zilliz_cloud_demo/) | Zilliz REST | API keys | `go run examples/zilliz_cloud_demo/main.go` |
 
 ## Development
 
 ```bash
-# Build
-make build
-
-# Run all tests
-make test
-
-# Run unit tests only
-make test-unit
-
-# Lint
-make vet
-
-# Install to $GOPATH/bin
-make install
+make test                      # unit tests for pkg/... + internal/...
+make test-redis                # miniredis-backed adapter tests only
+make test-integration-redis    # real Redis Stack (needs :6389)
+make fuse-test-docker          # build + smoke the FUSE mount in Linux container
 ```
 
-### Project Structure
-
 ```
-vkfs/
+agentfs/
 ├── cmd/
-│   ├── vkfs/              # CLI: ls, cat, grep, find, search, ingest
-│   └── vkfs-admin/        # Admin CLI: init
+│   ├── agentfs/            # CLI: ls/cat/grep/find/search/ingest
+│   ├── agentfs-admin/      # init / bootstrap PathTree
+│   ├── agentfs-mount/      # FUSE mount (build with -tags=fuse)
+│   └── agentfs-indexer/    # Cortex push consumer
 ├── pkg/
-│   ├── vfs/               # Core: VirtualFS, PathTree, Chunker, interfaces
-│   ├── vectorstore/       # Backends: SQLite, Zilliz REST, Milvus gRPC
-│   └── embedding/         # Providers: OpenAI, Cohere, SiliconFlow
-├── internal/
-│   └── config/            # YAML config loading, env var interpolation
-├── examples/              # Runnable demos for each backend
-├── tests/
-│   ├── unit/              # Unit tests
-│   └── integration/       # Integration tests (requires cloud services)
-└── Makefile
+│   ├── vfs/                # VirtualFS + writable API + chunker
+│   ├── vectorstore/        # Redis adapter (+ SQLite, Zilliz REST/gRPC)
+│   ├── fuse/               # cgofuse bindings for Band A + B ops
+│   ├── indexer/            # change-stream → Cortex pusher
+│   └── embedding/          # OpenAI, Cohere, SiliconFlow, Ollama providers
+├── deploy/k8s/             # StatefulSet + Deployment + agent-pod sample
+├── scripts/                # fuse-smoke.sh, dev-fuse.Dockerfile
+└── Containerfile           # multi-stage: runtime + mount variants
 ```
 
-## Roadmap
+## Origin
 
-- [ ] Qdrant adapter
-- [ ] Hybrid search (vector + BM25 combined ranking)
-- [ ] S3 external store for lazy pointers
-- [ ] File watch and auto-ingest
-- [ ] gRPC server mode (for remote AI agent access)
-- [ ] Multi-tenant ACL (group-based file visibility)
-- [ ] Collection auto-creation with schema migration
+Fork of [ZeroZ-lab/vkfs](https://github.com/ZeroZ-lab/vkfs) (Virtual Knowledge
+File System), inspired by Mintlify's ChromaFs blog post. IndentiaAgentFS extends
+the upstream project with:
 
-## Contributing
-
-1. Fork the repository
-2. Create a feature branch (`git checkout -b feat/my-feature`)
-3. Commit your changes (`git commit -m 'feat: add my feature'`)
-4. Push to the branch (`git push origin feat/my-feature`)
-5. Open a Pull Request
+- Redis Stack backend with full FS write semantics
+- POSIX FUSE mount (cgofuse, Band A + B ops)
+- Async Cortex indexer with debounced consumer-group
+- Byte-exact reads via FileRecord content blob (chunks are index-only)
+- K8s manifests + multi-stage Containerfile for scalable agent deployment
 
 ## License
 
-[MIT](LICENSE)
+MIT

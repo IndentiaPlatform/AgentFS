@@ -120,21 +120,21 @@ func Load(path string) (*Config, error) {
 
 // LoadDefault loads config from default locations
 func LoadDefault() (*Config, error) {
-	// Check VKFS_CONFIG env var first
-	if path := os.Getenv("VKFS_CONFIG"); path != "" {
+	// Check AGENTFS_CONFIG env var first
+	if path := os.Getenv("AGENTFS_CONFIG"); path != "" {
 		return Load(path)
 	}
 
-	// Try ~/.vkfs/config.yaml
+	// Try ~/.agentfs/config.yaml
 	home, err := os.UserHomeDir()
 	if err == nil {
-		path := home + "/.vkfs/config.yaml"
+		path := home + "/.agentfs/config.yaml"
 		if _, err := os.Stat(path); err == nil {
 			return Load(path)
 		}
 	}
 
-	return nil, fmt.Errorf("no config file found - set VKFS_CONFIG or create ~/.vkfs/config.yaml")
+	return nil, fmt.Errorf("no config file found - set AGENTFS_CONFIG or create ~/.agentfs/config.yaml")
 }
 
 // Validate checks configuration validity
@@ -181,7 +181,7 @@ func (c *Config) Validate() error {
 		}
 	}
 
-	// SQLite: path defaults to ~/.vkfs/vkfs.db, no required fields
+	// SQLite: path defaults to ~/.agentfs/agentfs.db, no required fields
 
 	if c.VectorStore.Backend == "redis" {
 		if c.VectorStore.Redis.Addr == "" {

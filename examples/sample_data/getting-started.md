@@ -16,12 +16,12 @@ make build
 
 ```bash
 go install github.com/ZeroZ-lab/vkfs/cmd/vkfs@latest
-go install github.com/ZeroZ-lab/vkfs/cmd/vkfs-admin@latest
+go install github.com/ZeroZ-lab/vkfs/cmd/agentfs-admin@latest
 ```
 
 ## Configuration
 
-Create a configuration file at `~/.vkfs/config.yaml`. VKFS supports multiple
+Create a configuration file at `~/.agentfs/config.yaml`. VKFS supports multiple
 vector store backends and embedding providers.
 
 ### Local Development (SQLite)
@@ -32,7 +32,7 @@ The simplest setup uses SQLite with no external services:
 vectorstore:
   backend: sqlite
   sqlite:
-    path: "~/.vkfs/vkfs.db"
+    path: "~/.agentfs/vkfs.db"
 
 embedding:
   provider: siliconflow
@@ -62,14 +62,14 @@ vectorstore:
 | `OPENAI_API_KEY` | If using OpenAI | OpenAI API key |
 | `COHERE_API_KEY` | If using Cohere | Cohere API key |
 | `ZILLIZ_API_KEY` | If using Zilliz | Zilliz Cloud API key |
-| `VKFS_CONFIG` | No | Custom config file path |
+| `AGENTFS_CONFIG` | No | Custom config file path |
 
 ## First Steps
 
 1. Initialize the knowledge base:
 
 ```bash
-vkfs-admin init
+agentfs-admin init
 ```
 
 2. Ingest your first documents:

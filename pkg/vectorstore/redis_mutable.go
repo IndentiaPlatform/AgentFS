@@ -12,10 +12,10 @@ import (
 
 	"github.com/redis/go-redis/v9"
 
-	"github.com/ZeroZ-lab/vkfs/pkg/vfs"
+	"gitlab.lvm.local/indentia/agentfs/pkg/vfs"
 )
 
-// Redis hash field layout for vkfs:file:<slug>:
+// Redis hash field layout for agentfs:file:<slug>:
 //   type        string ("file" | "dir" | "symlink")
 //   mode        uint32 (as decimal)
 //   size        int64  (as decimal)

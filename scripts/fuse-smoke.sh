@@ -1,17 +1,17 @@
 #!/usr/bin/env bash
-# FUSE smoke test for vkfs-mount.
+# FUSE smoke test for agentfs-mount.
 #
 # Prerequisites:
 #   - macFUSE or FUSE-T installed (macOS) / fuse3 (Linux)
-#   - Redis Stack running locally on localhost:6379 (or VKFS_REDIS_ADDR set)
-#   - bin/vkfs-mount built with: make build-mount
+#   - Redis Stack running locally on localhost:6379 (or AGENTFS_REDIS_ADDR set)
+#   - bin/agentfs-mount built with: make build-mount
 #
 # Usage: ./scripts/fuse-smoke.sh [mountpoint]
 
 set -euo pipefail
 
-MOUNT="${1:-/tmp/vkfs-smoke}"
-REDIS_ADDR="${VKFS_REDIS_ADDR:-localhost:6379}"
+MOUNT="${1:-/tmp/agentfs-smoke}"
+REDIS_ADDR="${AGENTFS_REDIS_ADDR:-localhost:6379}"
 
 cleanup() {
   if mount | grep -q " on $MOUNT "; then
@@ -38,16 +38,16 @@ embedding:
     dimension: 768
 indexer:
   cortex_url: "http://localhost:7337"
-  space_id: "vkfs-smoke"
+  space_id: "agentfs-smoke"
 EOF
 
 # --- Bootstrap empty PathTree ---
 echo ">> bootstrap empty PathTree in Redis"
-./bin/vkfs-admin init --config "$tmpcfg" || true
+./bin/agentfs-admin init --config "$tmpcfg" || true
 
 # --- Mount in background ---
 echo ">> mounting at $MOUNT"
-./bin/vkfs-mount --config "$tmpcfg" "$MOUNT" &
+./bin/agentfs-mount --config "$tmpcfg" "$MOUNT" &
 MOUNT_PID=$!
 sleep 2
 
@@ -92,8 +92,8 @@ ln -s "/etc/hosts" "$MOUNT/link"
 [[ "$(readlink "$MOUNT/link")" == "/etc/hosts" ]] || fail "symlink target mismatch"
 
 echo ">> test: change-stream pub"
-STREAM_LEN=$(redis-cli -h "${REDIS_ADDR%:*}" -p "${REDIS_ADDR##*:}" XLEN vkfs:changes)
-[[ "$STREAM_LEN" -gt 0 ]] || fail "no change events in vkfs:changes"
+STREAM_LEN=$(redis-cli -h "${REDIS_ADDR%:*}" -p "${REDIS_ADDR##*:}" XLEN agentfs:changes)
+[[ "$STREAM_LEN" -gt 0 ]] || fail "no change events in agentfs:changes"
 
 echo ""
 echo "ALL SMOKE TESTS PASS"

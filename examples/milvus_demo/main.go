@@ -22,9 +22,9 @@ import (
 	"os"
 	"time"
 
-	"github.com/ZeroZ-lab/vkfs/pkg/embedding"
-	"github.com/ZeroZ-lab/vkfs/pkg/vectorstore"
-	"github.com/ZeroZ-lab/vkfs/pkg/vfs"
+	"gitlab.lvm.local/indentia/agentfs/pkg/embedding"
+	"gitlab.lvm.local/indentia/agentfs/pkg/vectorstore"
+	"gitlab.lvm.local/indentia/agentfs/pkg/vfs"
 )
 
 func main() {

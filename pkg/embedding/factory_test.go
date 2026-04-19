@@ -3,7 +3,7 @@ package embedding
 import (
 	"testing"
 
-	"github.com/ZeroZ-lab/vkfs/internal/config"
+	"gitlab.lvm.local/indentia/agentfs/internal/config"
 )
 
 func TestNewFromConfig_Ollama(t *testing.T) {

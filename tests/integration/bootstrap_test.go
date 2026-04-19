@@ -16,9 +16,9 @@ func TestBootstrapFlow(t *testing.T) {
 		store := setupEmptyZillizCollection(t)
 		defer cleanupZillizCollection(t, store)
 
-		// Run vkfs-admin init
+		// Run agentfs-admin init
 		err := runVKFSAdminInit(ctx, store)
-		require.NoError(t, err, "vkfs-admin init should succeed")
+		require.NoError(t, err, "agentfs-admin init should succeed")
 
 		// Verify PathTree exists with root node
 		tree, err := store.GetPathTree(ctx)
@@ -47,7 +47,7 @@ func TestBootstrapFlow(t *testing.T) {
 		// Run vkfs ls / WITHOUT init
 		output, err := runVKFSCommand(ctx, "ls", "/")
 		require.Error(t, err, "should fail before init")
-		assert.Contains(t, output, "Run vkfs-admin init first",
+		assert.Contains(t, output, "Run agentfs-admin init first",
 			"error message should guide user to init")
 	})
 }

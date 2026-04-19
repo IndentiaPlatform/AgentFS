@@ -1,5 +1,5 @@
-# VKFS Configuration Example
-# Copy to ~/.vkfs/config.yaml and fill in your credentials.
+# IndentiaAgentFS Configuration Example
+# Copy to ~/.agentfs/config.yaml and fill in your credentials.
 #
 # Four backends are supported: zilliz, milvus, sqlite, redis.
 # For agent-FS use (FUSE mount + Cortex indexer) use `redis` with Redis Stack.
@@ -8,17 +8,17 @@ vectorstore:
   backend: redis           # zilliz | milvus | sqlite | redis
 
   redis:
-    addr: "${VKFS_REDIS_ADDR}"        # e.g. "localhost:6379" or "redis:6379"
-    password: "${VKFS_REDIS_PASSWORD}" # optional; BWS reference: bws://<secret-id>
+    addr: "${AGENTFS_REDIS_ADDR}"        # e.g. "localhost:6379" or "redis:6379"
+    password: "${AGENTFS_REDIS_PASSWORD}" # optional; BWS reference: bws://<secret-id>
     db: 0
 
   zilliz:
     endpoint: "${ZILLIZ_ENDPOINT}"
     api_key: "${ZILLIZ_API_KEY}"
-    collection: "vkfs_test"
+    collection: "agentfs_test"
 
   sqlite:
-    path: "~/.vkfs/vkfs.db"
+    path: "~/.agentfs/agentfs.db"
 
 embedding:
   provider: ollama         # openai | cohere | siliconflow | ollama
@@ -32,24 +32,24 @@ embedding:
     api_key: "${OPENAI_API_KEY}"
     model: "text-embedding-3-small"
 
-# ── FUSE mount (vkfs-mount) ─────────────────────────────
+# ── FUSE mount (agentfs-mount) ─────────────────────────────
 fuse:
-  mountpoint: /mnt/vkfs
+  mountpoint: /mnt/agentfs
   allow_other: false       # set true when another user (e.g. agent container) must access the mount
 
-# ── Cortex indexer (vkfs-indexer) ───────────────────────
-# The indexer consumes vkfs:changes and pushes writes to Cortex for deep semantic indexing.
+# ── Cortex indexer (agentfs-indexer) ───────────────────────
+# The indexer consumes agentfs:changes and pushes writes to Cortex for deep semantic indexing.
 indexer:
   cortex_url: "${CORTEX_URL}"         # e.g. "http://localhost:7337"
   cortex_api_key: "${CORTEX_API_KEY}" # BWS reference recommended: bws://<secret-id>
-  space_id: "vkfs-agents"             # Cortex knowledge-space; one per logical repo/mount
+  space_id: "agentfs-coding"             # Cortex knowledge-space; one per logical repo/mount
   debounce_ms: 2000                   # coalesce rapid writes within this window per file
 
 cache:
   enabled: true
   max_size_mb: 100
 
-# ── Benchmark (vkfs bench) ──────────────────────────────
+# ── Benchmark (agentfs bench) ──────────────────────────────
 # The bench command uses the same config for vectorstore + embedding.
 # For local benchmarking with SQLite + Ollama:
 #

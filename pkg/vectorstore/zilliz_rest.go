@@ -10,7 +10,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/ZeroZ-lab/vkfs/pkg/vfs"
+	"gitlab.lvm.local/indentia/agentfs/pkg/vfs"
 )
 
 // ZillizRESTAdapter implements VectorStore using Zilliz Cloud REST API (v2).
@@ -144,7 +144,7 @@ func (z *ZillizRESTAdapter) GetPathTree(ctx context.Context) (vfs.PathTree, erro
 	}
 
 	if len(results) == 0 {
-		return vfs.PathTree{}, fmt.Errorf("PathTree not found - run vkfs-admin init first")
+		return vfs.PathTree{}, fmt.Errorf("PathTree not found - run agentfs-admin init first")
 	}
 
 	content, ok := results[0]["content"].(string)

@@ -8,15 +8,15 @@ import (
 	"strings"
 
 	"github.com/spf13/cobra"
-	"github.com/ZeroZ-lab/vkfs/benchmarks/recall"
-	"github.com/ZeroZ-lab/vkfs/internal/config"
-	"github.com/ZeroZ-lab/vkfs/pkg/embedding"
-	"github.com/ZeroZ-lab/vkfs/pkg/vectorstore"
-	"github.com/ZeroZ-lab/vkfs/pkg/vfs"
+	"gitlab.lvm.local/indentia/agentfs/benchmarks/recall"
+	"gitlab.lvm.local/indentia/agentfs/internal/config"
+	"gitlab.lvm.local/indentia/agentfs/pkg/embedding"
+	"gitlab.lvm.local/indentia/agentfs/pkg/vectorstore"
+	"gitlab.lvm.local/indentia/agentfs/pkg/vfs"
 )
 
 var rootCmd = &cobra.Command{
-	Use:   "vkfs",
+	Use:   "agentfs",
 	Short: "Virtual Knowledge File System - filesystem interface to vector databases",
 	Long: `VKFS provides Unix-like filesystem commands (ls, cat, grep, find)
 over vector databases (Zilliz/Qdrant) for AI agents.`,
@@ -170,13 +170,13 @@ var grepCmd = &cobra.Command{
 }
 
 var ingestCmd = &cobra.Command{
-	Use:   "ingest <local-dir> <vkfs-path>",
+	Use:   "ingest <local-dir> <agentfs-path>",
 	Short: "Ingest files from local directory into virtual filesystem",
 	Long:  `Read files from a local directory, split into chunks, embed, and store in the vector database.`,
 	Args:  cobra.ExactArgs(2),
 	RunE: func(cmd *cobra.Command, args []string) error {
 		localDir := args[0]
-		vkfsPath := args[1]
+		agentfsPath := args[1]
 
 		// Validate local directory
 		info, err := os.Stat(localDir)
@@ -192,13 +192,13 @@ var ingestCmd = &cobra.Command{
 			return err
 		}
 
-		result, err := fs.Ingest(context.Background(), localDir, vkfsPath)
+		result, err := fs.Ingest(context.Background(), localDir, agentfsPath)
 		if err != nil {
 			return err
 		}
 
 		fmt.Printf("Ingested %d files (%d chunks, %d bytes) into %s\n",
-			result.FilesIngested, result.ChunksCreated, result.BytesRead, vkfsPath)
+			result.FilesIngested, result.ChunksCreated, result.BytesRead, agentfsPath)
 
 		return nil
 	},

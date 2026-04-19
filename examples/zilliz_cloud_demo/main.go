@@ -2,7 +2,7 @@
 //
 // Prerequisites:
 //   - Set ZILLIZ_API_KEY and SILICONFLOW_API_KEY env vars
-//   - Run `vkfs-admin init` once to create the collection
+//   - Run `agentfs-admin init` once to create the collection
 //
 // Usage:
 //
@@ -16,20 +16,20 @@ import (
 	"fmt"
 	"os"
 
-	"github.com/ZeroZ-lab/vkfs/internal/config"
-	"github.com/ZeroZ-lab/vkfs/pkg/embedding"
-	"github.com/ZeroZ-lab/vkfs/pkg/vectorstore"
-	"github.com/ZeroZ-lab/vkfs/pkg/vfs"
+	"gitlab.lvm.local/indentia/agentfs/internal/config"
+	"gitlab.lvm.local/indentia/agentfs/pkg/embedding"
+	"gitlab.lvm.local/indentia/agentfs/pkg/vectorstore"
+	"gitlab.lvm.local/indentia/agentfs/pkg/vfs"
 )
 
 func main() {
 	ctx := context.Background()
 
-	// Load config from ~/.vkfs/config.yaml
+	// Load config from ~/.agentfs/config.yaml
 	cfg, err := config.LoadDefault()
 	if err != nil {
 		fmt.Fprintf(os.Stderr, "Config error: %v\n", err)
-		fmt.Fprintln(os.Stderr, "Create ~/.vkfs/config.yaml first (see examples/config_example.yaml)")
+		fmt.Fprintln(os.Stderr, "Create ~/.agentfs/config.yaml first (see examples/config_example.yaml)")
 		os.Exit(1)
 	}
 
@@ -59,7 +59,7 @@ func main() {
 		fatal("ls", err)
 	}
 	if len(nodes) == 0 {
-		fmt.Println("  (empty - run vkfs-admin init and vkfs ingest)")
+		fmt.Println("  (empty - run agentfs-admin init and vkfs ingest)")
 	}
 	for _, n := range nodes {
 		if n.IsDir {

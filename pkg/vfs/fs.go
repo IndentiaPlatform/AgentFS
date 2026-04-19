@@ -475,11 +475,11 @@ type IngestResult struct {
 }
 
 // Ingest reads files from a local directory and ingests them into the virtual filesystem.
-func (fs *VirtualFS) Ingest(ctx context.Context, localDir string, vkfsPath string) (*IngestResult, error) {
-	// Normalize vkfs path
-	vkfsPath = strings.TrimRight(vkfsPath, "/")
-	if vkfsPath == "" {
-		vkfsPath = "/"
+func (fs *VirtualFS) Ingest(ctx context.Context, localDir string, agentfsPath string) (*IngestResult, error) {
+	// Normalize agentfs path
+	agentfsPath = strings.TrimRight(agentfsPath, "/")
+	if agentfsPath == "" {
+		agentfsPath = "/"
 	}
 
 	// Read local directory
@@ -509,11 +509,11 @@ func (fs *VirtualFS) Ingest(ctx context.Context, localDir string, vkfsPath strin
 			return nil, fmt.Errorf("failed to read %s: %w", localPath, err)
 		}
 
-		// Build vkfs path for this file
-		fileVKFSPath := vkfsPath + "/" + entry.Name()
+		// Build agentfs path for this file
+		fileAgentFSPath := agentfsPath + "/" + entry.Name()
 
 		// Split into chunks
-		chunks := SplitFile(fileVKFSPath, content, 0)
+		chunks := SplitFile(fileAgentFSPath, content, 0)
 		if len(chunks) == 0 {
 			continue
 		}
@@ -540,7 +540,7 @@ func (fs *VirtualFS) Ingest(ctx context.Context, localDir string, vkfsPath strin
 
 		// Create VirtualNode for this file
 		newNodes = append(newNodes, VirtualNode{
-			Path:    fileVKFSPath,
+			Path:    fileAgentFSPath,
 			Name:    entry.Name(),
 			IsDir:   false,
 			Size:    info.Size(),
@@ -561,7 +561,7 @@ func (fs *VirtualFS) Ingest(ctx context.Context, localDir string, vkfsPath strin
 	}
 
 	// Ensure parent directories exist in tree
-	ensureDirInTree(&fs.tree, vkfsPath)
+	ensureDirInTree(&fs.tree, agentfsPath)
 
 	// Add file nodes
 	for _, node := range newNodes {

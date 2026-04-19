@@ -1,24 +1,24 @@
-# Agent Pod with vkfs-mount sidecar.
+# Agent Pod with agentfs-mount sidecar.
 #
 # The mount container needs:
 #   - privileged (SYS_ADMIN) capability for /dev/fuse
 #   - access to the host's /dev/fuse device
 #   - bidirectional mount propagation so the agent container can see the mount
 #
-# The agent container and the mount container share the /mnt/vkfs directory via an emptyDir.
+# The agent container and the mount container share the /mnt/agentfs directory via an emptyDir.
 apiVersion: v1
 kind: Pod
 metadata:
   name: coding-agent-sample
-  namespace: vkfs
+  namespace: agentfs
 spec:
   restartPolicy: Never
   volumes:
-    - name: vkfs-mount
+    - name: agentfs-mount
       emptyDir: {}
     - name: config
       configMap:
-        name: vkfs-config
+        name: agentfs-config
     - name: fuse
       hostPath:
         path: /dev/fuse
@@ -29,8 +29,8 @@ spec:
       image: quay.lvm.local/lvmit/coding-agent:latest
       command: ["sleep", "infinity"]
       volumeMounts:
-        - name: vkfs-mount
-          mountPath: /mnt/vkfs
+        - name: agentfs-mount
+          mountPath: /mnt/agentfs
           mountPropagation: HostToContainer
       resources:
         requests:
@@ -41,25 +41,25 @@ spec:
           memory: "4Gi"
 
     # --- Sidecar: FUSE mount backed by Redis ---
-    - name: vkfs-mount
-      image: quay.lvm.local/lvmit/vkfs:latest
-      command: ["/usr/local/bin/vkfs-mount", "--config", "/etc/vkfs/config.yaml", "/mnt/vkfs"]
+    - name: agentfs-mount
+      image: quay.lvm.local/lvmit/agentfs:latest
+      command: ["/usr/local/bin/agentfs-mount", "--config", "/etc/agentfs/config.yaml", "/mnt/agentfs"]
       securityContext:
         privileged: true
         capabilities:
           add: ["SYS_ADMIN"]
       volumeMounts:
-        - name: vkfs-mount
-          mountPath: /mnt/vkfs
+        - name: agentfs-mount
+          mountPath: /mnt/agentfs
           mountPropagation: Bidirectional
         - name: config
-          mountPath: /etc/vkfs
+          mountPath: /etc/agentfs
         - name: fuse
           mountPath: /dev/fuse
       lifecycle:
         preStop:
           exec:
-            command: ["fusermount", "-u", "/mnt/vkfs"]
+            command: ["fusermount", "-u", "/mnt/agentfs"]
       resources:
         requests:
           cpu: "100m"

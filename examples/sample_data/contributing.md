@@ -27,7 +27,7 @@ pkg/vectorstore/  Vector store adapters (SQLite, Zilliz, Milvus)
 pkg/embedding/    Embedding providers (OpenAI, Cohere, SiliconFlow)
 internal/config/  Configuration loading
 cmd/vkfs/         Main CLI
-cmd/vkfs-admin/   Admin CLI
+cmd/agentfs-admin/   Admin CLI
 ```
 
 ## Adding a New Vector Store Backend

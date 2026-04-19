@@ -14,7 +14,7 @@ import (
 
 	_ "modernc.org/sqlite"
 
-	"github.com/ZeroZ-lab/vkfs/pkg/vfs"
+	"gitlab.lvm.local/indentia/agentfs/pkg/vfs"
 )
 
 // SQLiteAdapter implements VectorStore using a local SQLite database.
@@ -38,7 +38,7 @@ func NewSQLiteAdapter(cfg SQLiteConfig) (*SQLiteAdapter, error) {
 		if err != nil {
 			return nil, fmt.Errorf("cannot determine home directory: %w", err)
 		}
-		path = filepath.Join(home, ".vkfs", "vkfs.db")
+		path = filepath.Join(home, ".agentfs", "agentfs.db")
 	}
 
 	// Expand ~ to home directory
@@ -122,7 +122,7 @@ func (s *SQLiteAdapter) GetPathTree(ctx context.Context) (vfs.PathTree, error) {
 		"SELECT content FROM documents WHERE id = ?", "__path_tree__",
 	).Scan(&content)
 	if err == sql.ErrNoRows {
-		return vfs.PathTree{}, fmt.Errorf("PathTree not found - run vkfs-admin init first")
+		return vfs.PathTree{}, fmt.Errorf("PathTree not found - run agentfs-admin init first")
 	}
 	if err != nil {
 		return vfs.PathTree{}, err

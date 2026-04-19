@@ -1,8 +1,8 @@
-// Package indexer consumes vkfs change events and pushes them to Cortex.
+// Package indexer consumes agentfs change events and pushes them to Cortex.
 //
 // Flow:
-//   1. XREADGROUP BLOCK 0 STREAMS vkfs:changes > — consumer-group read.
-//   2. Per event: HGETALL vkfs:file:<slug> to load current content.
+//   1. XREADGROUP BLOCK 0 STREAMS agentfs:changes > — consumer-group read.
+//   2. Per event: HGETALL agentfs:file:<slug> to load current content.
 //   3. Debounce within a window per slug to coalesce rapid writes.
 //   4. POST /api/ingest/corpus/text to Cortex.
 //   5. XACK after 2xx; leave pending on network/5xx (retried by consumer semantics).
@@ -24,11 +24,11 @@ import (
 
 	"github.com/redis/go-redis/v9"
 
-	"github.com/ZeroZ-lab/vkfs/pkg/vfs"
+	"gitlab.lvm.local/indentia/agentfs/pkg/vfs"
 )
 
 // DefaultGroup is the consumer-group name Cortex-bound indexers use by default.
-const DefaultGroup = "vkfs-cortex-indexer"
+const DefaultGroup = "agentfs-cortex-indexer"
 
 // Config tunes the Indexer.
 type Config struct {
@@ -41,8 +41,8 @@ type Config struct {
 	Debounce      time.Duration // coalesce window per slug (default 2s)
 	BlockRead     time.Duration // XREADGROUP block (default 5s)
 	HTTPClient    *http.Client  // optional — defaults to 30s timeout
-	ChangesStream string        // default "vkfs:changes"
-	FileKeyPrefix string        // default "vkfs:file:"
+	ChangesStream string        // default "agentfs:changes"
+	FileKeyPrefix string        // default "agentfs:file:"
 }
 
 // Indexer pulls events off the stream and pushes them to Cortex.
@@ -77,7 +77,7 @@ func New(cfg Config) (*Indexer, error) {
 		cfg.Group = DefaultGroup
 	}
 	if cfg.Consumer == "" {
-		cfg.Consumer = fmt.Sprintf("vkfs-indexer-%d", time.Now().UnixNano())
+		cfg.Consumer = fmt.Sprintf("agentfs-indexer-%d", time.Now().UnixNano())
 	}
 	if cfg.Debounce == 0 {
 		cfg.Debounce = 2 * time.Second
@@ -89,10 +89,10 @@ func New(cfg Config) (*Indexer, error) {
 		cfg.HTTPClient = &http.Client{Timeout: 30 * time.Second}
 	}
 	if cfg.ChangesStream == "" {
-		cfg.ChangesStream = "vkfs:changes"
+		cfg.ChangesStream = "agentfs:changes"
 	}
 	if cfg.FileKeyPrefix == "" {
-		cfg.FileKeyPrefix = "vkfs:file:"
+		cfg.FileKeyPrefix = "agentfs:file:"
 	}
 	return &Indexer{cfg: cfg, pending: make(map[string]*pendingChange)}, nil
 }
@@ -240,7 +240,7 @@ func (ix *Indexer) push(ctx context.Context, pc *pendingChange) error {
 		"title":          pc.slug,
 		"content":        string(content),
 		"content_format": "markdown",
-		"tags":           []string{"vkfs", pc.op},
+		"tags":           []string{"agentfs", pc.op},
 	}
 	raw, err := json.Marshal(body)
 	if err != nil {
@@ -291,7 +291,7 @@ func (ix *Indexer) fetchContent(ctx context.Context, slug string) ([]byte, error
 }
 
 func (ix *Indexer) reassembleChunks(ctx context.Context, slug string) ([]byte, error) {
-	chunksSetKey := "vkfs:chunks:" + slug
+	chunksSetKey := "agentfs:chunks:" + slug
 	idxs, err := ix.cfg.Redis.SMembers(ctx, chunksSetKey).Result()
 	if err != nil {
 		return nil, err
@@ -303,7 +303,7 @@ func (ix *Indexer) reassembleChunks(ctx context.Context, slug string) ([]byte, e
 	pipe := ix.cfg.Redis.Pipeline()
 	cmds := make([]*redis.StringCmd, 0, len(idxs))
 	for _, i := range idxs {
-		k := fmt.Sprintf("vkfs:chunk:%s:%s", slug, i)
+		k := fmt.Sprintf("agentfs:chunk:%s:%s", slug, i)
 		cmds = append(cmds, pipe.HGet(ctx, k, "text"))
 	}
 	if _, err := pipe.Exec(ctx); err != nil && !errors.Is(err, redis.Nil) {

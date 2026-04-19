@@ -1,6 +1,6 @@
 # VKFS Test Suite
 
-Comprehensive test coverage for VKFS (Virtual Knowledge File System) based on the engineering review findings.
+Comprehensive test coverage for VKFS (IndentiaAgentFS — agent-scale virtual filesystem) based on the engineering review findings.
 
 ## Test Structure
 
@@ -85,9 +85,9 @@ go test ./tests/integration -run TestLargeCorpusPerformance -v
 ## Critical Test Cases
 
 ### 1. Bootstrap Flow (Finding #1)
-- ✅ `vkfs-admin init` creates empty PathTree with root node
-- ✅ `vkfs ls /` after init returns empty directory
-- ✅ `vkfs ls /` before init returns "Run vkfs-admin init first"
+- ✅ `agentfs-admin init` creates empty PathTree with root node
+- ✅ `agentfs ls /` after init returns empty directory
+- ✅ `agentfs ls /` before init returns "Run agentfs-admin init first"
 
 ### 2. Config Validation (Finding #2)
 - ✅ Missing `ZILLIZ_API_KEY` fails at startup with clear error

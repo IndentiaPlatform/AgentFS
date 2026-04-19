@@ -1,7 +1,7 @@
-// vkfs-indexer consumes the Redis change-stream and pushes writes to Cortex.
+// agentfs-indexer consumes the Redis change-stream and pushes writes to Cortex.
 //
-// Build: go build ./cmd/vkfs-indexer
-// Run:   vkfs-indexer --config ~/.vkfs/config.yaml
+// Build: go build ./cmd/agentfs-indexer
+// Run:   agentfs-indexer --config ~/.agentfs/config.yaml
 package main
 
 import (
@@ -15,8 +15,8 @@ import (
 
 	"github.com/redis/go-redis/v9"
 
-	"github.com/ZeroZ-lab/vkfs/internal/config"
-	"github.com/ZeroZ-lab/vkfs/pkg/indexer"
+	"gitlab.lvm.local/indentia/agentfs/internal/config"
+	"gitlab.lvm.local/indentia/agentfs/pkg/indexer"
 )
 
 func main() {
@@ -69,7 +69,7 @@ func main() {
 		cancel()
 	}()
 
-	log.Printf("indexer started: stream=vkfs:changes → %s (space=%s)", cfg.Indexer.CortexURL, cfg.Indexer.SpaceID)
+	log.Printf("indexer started: stream=agentfs:changes → %s (space=%s)", cfg.Indexer.CortexURL, cfg.Indexer.SpaceID)
 	if err := ix.Run(ctx); err != nil && err != context.Canceled {
 		log.Fatalf("indexer run: %v", err)
 	}

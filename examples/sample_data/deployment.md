@@ -12,7 +12,7 @@ RUN make build
 
 FROM alpine:3.19
 COPY --from=builder /app/bin/vkfs /usr/local/bin/
-COPY --from=builder /app/bin/vkfs-admin /usr/local/bin/
+COPY --from=builder /app/bin/agentfs-admin /usr/local/bin/
 ENTRYPOINT ["vkfs"]
 ```
 
@@ -34,7 +34,7 @@ your AI agent service.
 apiVersion: v1
 kind: ConfigMap
 metadata:
-  name: vkfs-config
+  name: agentfs-config
 data:
   config.yaml: |
     vectorstore:
@@ -67,7 +67,7 @@ stringData:
 apiVersion: apps/v1
 kind: Deployment
 metadata:
-  name: vkfs
+  name: agentfs
 spec:
   replicas: 1
   selector:
@@ -79,7 +79,7 @@ spec:
         app: vkfs
     spec:
       containers:
-      - name: vkfs
+      - name: agentfs
         image: vkfs:latest
         command: ["vkfs"]
         args: ["search", "deployment guide", "/docs"]
@@ -92,7 +92,7 @@ spec:
       volumes:
       - name: config
         configMap:
-          name: vkfs-config
+          name: agentfs-config
 ```
 
 ## Performance Tuning

@@ -7,7 +7,7 @@ import (
 
 	"github.com/milvus-io/milvus-sdk-go/v2/client"
 	"github.com/milvus-io/milvus-sdk-go/v2/entity"
-	"github.com/ZeroZ-lab/vkfs/pkg/vfs"
+	"gitlab.lvm.local/indentia/agentfs/pkg/vfs"
 )
 
 // ZillizAdapter implements VectorStore interface for Zilliz Cloud (Milvus)
@@ -113,7 +113,7 @@ func (z *ZillizAdapter) GetPathTree(ctx context.Context) (vfs.PathTree, error) {
 	}
 
 	if result.Len() == 0 {
-		return vfs.PathTree{}, fmt.Errorf("PathTree not found - run vkfs-admin init first")
+		return vfs.PathTree{}, fmt.Errorf("PathTree not found - run agentfs-admin init first")
 	}
 
 	// Extract content field

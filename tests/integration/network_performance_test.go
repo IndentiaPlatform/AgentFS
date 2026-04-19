@@ -8,7 +8,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"github.com/ZeroZ-lab/vkfs/pkg/vfs"
+	"gitlab.lvm.local/indentia/agentfs/pkg/vfs"
 )
 
 // TestNetworkFailures verifies retry logic and error handling
@@ -149,7 +149,7 @@ func TestEndToEndWorkflows(t *testing.T) {
 		store := setupEmptyZillizCollection(t)
 		defer cleanupZillizCollection(t, store)
 
-		// Step 1: vkfs-admin init
+		// Step 1: agentfs-admin init
 		err := runVKFSAdminInit(ctx, store)
 		require.NoError(t, err)
 
@@ -188,9 +188,9 @@ func TestEndToEndWorkflows(t *testing.T) {
 		// Step 1: ls / before init → error
 		output, err := runVKFSCommand(ctx, "ls", "/")
 		require.Error(t, err)
-		assert.Contains(t, output, "Run vkfs-admin init first")
+		assert.Contains(t, output, "Run agentfs-admin init first")
 
-		// Step 2: vkfs-admin init
+		// Step 2: agentfs-admin init
 		err = runVKFSAdminInit(ctx, store)
 		require.NoError(t, err)
 

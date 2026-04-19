@@ -13,7 +13,7 @@ import (
 
 	fuselib "github.com/winfsp/cgofuse/fuse"
 
-	"github.com/ZeroZ-lab/vkfs/pkg/vfs"
+	"gitlab.lvm.local/indentia/agentfs/pkg/vfs"
 )
 
 // normalize turns a FUSE path ("/a/b") into a VKFS path (same format).
@@ -54,7 +54,7 @@ func fillStat(st *fuselib.Stat_t, node vfs.VirtualNode, rec *vfs.FileRecord) {
 }
 
 // Getattr implements POSIX stat.
-func (f *VKFuse) Getattr(path string, stat *fuselib.Stat_t, fh uint64) int {
+func (f *AgentFuse) Getattr(path string, stat *fuselib.Stat_t, fh uint64) int {
 	path = normalize(path)
 	node, err := f.vfs.Stat(path)
 	if err != nil {
@@ -69,7 +69,7 @@ func (f *VKFuse) Getattr(path string, stat *fuselib.Stat_t, fh uint64) int {
 }
 
 // Readdir lists directory entries. cgofuse expects us to call fill() for each name.
-func (f *VKFuse) Readdir(path string, fill func(name string, stat *fuselib.Stat_t, ofst int64) bool, ofst int64, fh uint64) int {
+func (f *AgentFuse) Readdir(path string, fill func(name string, stat *fuselib.Stat_t, ofst int64) bool, ofst int64, fh uint64) int {
 	path = normalize(path)
 	nodes, err := f.vfs.Ls(path)
 	if err != nil {
@@ -88,7 +88,7 @@ func (f *VKFuse) Readdir(path string, fill func(name string, stat *fuselib.Stat_
 }
 
 // Open opens a file for reading. The content is pre-fetched into a per-FH buffer.
-func (f *VKFuse) Open(path string, flags int) (int, uint64) {
+func (f *AgentFuse) Open(path string, flags int) (int, uint64) {
 	path = normalize(path)
 
 	node, err := f.vfs.Stat(path)
@@ -121,7 +121,7 @@ func (f *VKFuse) Open(path string, flags int) (int, uint64) {
 }
 
 // Create atomically creates a new file. Honors O_EXCL.
-func (f *VKFuse) Create(path string, flags int, mode uint32) (int, uint64) {
+func (f *AgentFuse) Create(path string, flags int, mode uint32) (int, uint64) {
 	path = normalize(path)
 
 	// O_EXCL semantics.
@@ -149,7 +149,7 @@ func (f *VKFuse) Create(path string, flags int, mode uint32) (int, uint64) {
 }
 
 // Read copies from the per-FH buffer into buff.
-func (f *VKFuse) Read(path string, buff []byte, ofst int64, fh uint64) int {
+func (f *AgentFuse) Read(path string, buff []byte, ofst int64, fh uint64) int {
 	of := f.getOpen(fh)
 	if of == nil {
 		return -fuselib.EBADF
@@ -165,7 +165,7 @@ func (f *VKFuse) Read(path string, buff []byte, ofst int64, fh uint64) int {
 }
 
 // Write buffers into the per-FH content; persisted on Release.
-func (f *VKFuse) Write(path string, buff []byte, ofst int64, fh uint64) int {
+func (f *AgentFuse) Write(path string, buff []byte, ofst int64, fh uint64) int {
 	of := f.getOpen(fh)
 	if of == nil {
 		return -fuselib.EBADF
@@ -182,7 +182,7 @@ func (f *VKFuse) Write(path string, buff []byte, ofst int64, fh uint64) int {
 }
 
 // Truncate resizes a file to `size`. FUSE may call this on an open FH (fh != ^0) or via path.
-func (f *VKFuse) Truncate(path string, size int64, fh uint64) int {
+func (f *AgentFuse) Truncate(path string, size int64, fh uint64) int {
 	if of := f.getOpen(fh); of != nil {
 		return resizeBuf(of, size)
 	}
@@ -199,7 +199,7 @@ func (f *VKFuse) Truncate(path string, size int64, fh uint64) int {
 }
 
 // Release persists any dirty buffer back to VirtualFS.Put.
-func (f *VKFuse) Release(path string, fh uint64) int {
+func (f *AgentFuse) Release(path string, fh uint64) int {
 	of := f.dropOpen(fh)
 	if of == nil {
 		return 0
@@ -218,13 +218,13 @@ func (f *VKFuse) Release(path string, fh uint64) int {
 }
 
 // Flush is a hint — we rely on Release for persistence, so no-op is correct.
-func (f *VKFuse) Flush(path string, fh uint64) int { return 0 }
+func (f *AgentFuse) Flush(path string, fh uint64) int { return 0 }
 
 // Fsync forces a write-back. Because every Release is already synchronous, this is a no-op.
-func (f *VKFuse) Fsync(path string, datasync bool, fh uint64) int { return 0 }
+func (f *AgentFuse) Fsync(path string, datasync bool, fh uint64) int { return 0 }
 
 // Unlink removes a file. ENOENT when missing; EISDIR when it's a directory.
-func (f *VKFuse) Unlink(path string) int {
+func (f *AgentFuse) Unlink(path string) int {
 	path = normalize(path)
 	node, err := f.vfs.Stat(path)
 	if err != nil {
@@ -240,7 +240,7 @@ func (f *VKFuse) Unlink(path string) int {
 }
 
 // Mkdir creates a directory.
-func (f *VKFuse) Mkdir(path string, mode uint32) int {
+func (f *AgentFuse) Mkdir(path string, mode uint32) int {
 	if err := f.vfs.Mkdir(f.bgCtx, normalize(path), mode); err != nil {
 		return -fuselib.EIO
 	}
@@ -248,7 +248,7 @@ func (f *VKFuse) Mkdir(path string, mode uint32) int {
 }
 
 // Rmdir removes an empty directory.
-func (f *VKFuse) Rmdir(path string) int {
+func (f *AgentFuse) Rmdir(path string) int {
 	if err := f.vfs.Rmdir(f.bgCtx, normalize(path)); err != nil {
 		if strings.Contains(err.Error(), "not empty") {
 			return -fuselib.ENOTEMPTY
@@ -259,7 +259,7 @@ func (f *VKFuse) Rmdir(path string) int {
 }
 
 // Rename moves a file or directory.
-func (f *VKFuse) Rename(oldpath, newpath string) int {
+func (f *AgentFuse) Rename(oldpath, newpath string) int {
 	if err := f.vfs.Rename(f.bgCtx, normalize(oldpath), normalize(newpath)); err != nil {
 		return -fuselib.EIO
 	}
@@ -267,7 +267,7 @@ func (f *VKFuse) Rename(oldpath, newpath string) int {
 }
 
 // Chmod updates mode bits.
-func (f *VKFuse) Chmod(path string, mode uint32) int {
+func (f *AgentFuse) Chmod(path string, mode uint32) int {
 	if err := f.vfs.Chmod(f.bgCtx, normalize(path), mode); err != nil {
 		return -fuselib.ENOENT
 	}
@@ -275,10 +275,10 @@ func (f *VKFuse) Chmod(path string, mode uint32) int {
 }
 
 // Chown is a no-op — VKFS is single-owner.
-func (f *VKFuse) Chown(path string, uid, gid uint32) int { return 0 }
+func (f *AgentFuse) Chown(path string, uid, gid uint32) int { return 0 }
 
 // Utimens updates atime/mtime.
-func (f *VKFuse) Utimens(path string, tmsp []fuselib.Timespec) int {
+func (f *AgentFuse) Utimens(path string, tmsp []fuselib.Timespec) int {
 	var atime, mtime time.Time
 	if len(tmsp) >= 1 {
 		atime = tmsp[0].Time()
@@ -293,7 +293,7 @@ func (f *VKFuse) Utimens(path string, tmsp []fuselib.Timespec) int {
 }
 
 // Statfs reports fake "unlimited" free space.
-func (f *VKFuse) Statfs(path string, stat *fuselib.Statfs_t) int {
+func (f *AgentFuse) Statfs(path string, stat *fuselib.Statfs_t) int {
 	stat.Bsize = 4096
 	stat.Frsize = 4096
 	stat.Blocks = 1 << 30 // 4 TiB
@@ -306,10 +306,10 @@ func (f *VKFuse) Statfs(path string, stat *fuselib.Statfs_t) int {
 }
 
 // Access always succeeds — POSIX permissions aren't enforced at this layer.
-func (f *VKFuse) Access(path string, mask uint32) int { return 0 }
+func (f *AgentFuse) Access(path string, mask uint32) int { return 0 }
 
 // Symlink creates a symlink. cgofuse signature is (target, newpath).
-func (f *VKFuse) Symlink(target, newpath string) int {
+func (f *AgentFuse) Symlink(target, newpath string) int {
 	if err := f.vfs.Symlink(f.bgCtx, target, normalize(newpath)); err != nil {
 		return -fuselib.EIO
 	}
@@ -317,7 +317,7 @@ func (f *VKFuse) Symlink(target, newpath string) int {
 }
 
 // Readlink returns the target of a symlink.
-func (f *VKFuse) Readlink(path string) (int, string) {
+func (f *AgentFuse) Readlink(path string) (int, string) {
 	target, err := f.vfs.Readlink(f.bgCtx, normalize(path))
 	if err != nil {
 		return -fuselib.ENOENT, ""
@@ -326,14 +326,14 @@ func (f *VKFuse) Readlink(path string) (int, string) {
 }
 
 // Setxattr, Getxattr, Listxattr, Removexattr — Band B.
-func (f *VKFuse) Setxattr(path, name string, value []byte, flags int) int {
+func (f *AgentFuse) Setxattr(path, name string, value []byte, flags int) int {
 	if err := f.vfs.SetXattr(f.bgCtx, normalize(path), name, value); err != nil {
 		return -fuselib.EIO
 	}
 	return 0
 }
 
-func (f *VKFuse) Getxattr(path, name string) (int, []byte) {
+func (f *AgentFuse) Getxattr(path, name string) (int, []byte) {
 	v, err := f.vfs.GetXattr(f.bgCtx, normalize(path), name)
 	if err != nil {
 		return -fuselib.EIO, nil
@@ -344,14 +344,14 @@ func (f *VKFuse) Getxattr(path, name string) (int, []byte) {
 	return 0, v
 }
 
-func (f *VKFuse) Removexattr(path, name string) int {
+func (f *AgentFuse) Removexattr(path, name string) int {
 	if err := f.vfs.RemoveXattr(f.bgCtx, normalize(path), name); err != nil {
 		return -fuselib.EIO
 	}
 	return 0
 }
 
-func (f *VKFuse) Listxattr(path string, fill func(name string) bool) int {
+func (f *AgentFuse) Listxattr(path string, fill func(name string) bool) int {
 	names, err := f.vfs.ListXattrs(f.bgCtx, normalize(path))
 	if err != nil {
 		return -fuselib.EIO
@@ -396,8 +396,8 @@ func resizeSlice(buf []byte, size int64) []byte {
 // Kept alongside the handlers to localise imports.
 var _ = filepath.Dir
 
-// Enforce a compile-time guard that VKFuse satisfies cgofuse's interface.
-var _ fuselib.FileSystemInterface = (*VKFuse)(nil)
+// Enforce a compile-time guard that AgentFuse satisfies cgofuse's interface.
+var _ fuselib.FileSystemInterface = (*AgentFuse)(nil)
 
 // Silence context import on platforms without it (always used above).
 var _ = context.Background

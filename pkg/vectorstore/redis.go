@@ -16,12 +16,12 @@ import (
 
 	"github.com/redis/go-redis/v9"
 
-	"github.com/ZeroZ-lab/vkfs/pkg/vfs"
+	"gitlab.lvm.local/indentia/agentfs/pkg/vfs"
 )
 
 // Redis key schema — see plan section "Componenten: Redis adapter".
 const (
-	redisKeyPrefix  = "vkfs:"
+	redisKeyPrefix  = "agentfs:"
 	redisKeyTree    = redisKeyPrefix + "tree"     // gzipped JSON PathTree
 	redisKeyFile    = redisKeyPrefix + "file:"    // file:<slug> → Hash
 	redisKeyChunk   = redisKeyPrefix + "chunk:"   // chunk:<slug>:<idx> → Hash
@@ -137,7 +137,7 @@ var _ vfs.VectorStore = (*RedisAdapter)(nil)
 
 // --- stub methods so the compile-time assertion passes until the ops PRs land ---
 
-// UpsertPathTree stores the complete file tree as a gzipped JSON string at vkfs:tree.
+// UpsertPathTree stores the complete file tree as a gzipped JSON string at agentfs:tree.
 func (a *RedisAdapter) UpsertPathTree(ctx context.Context, tree vfs.PathTree) error {
 	raw, err := json.Marshal(tree)
 	if err != nil {
@@ -156,12 +156,12 @@ func (a *RedisAdapter) UpsertPathTree(ctx context.Context, tree vfs.PathTree) er
 	return a.rc.Set(ctx, redisKeyTree, buf.Bytes(), 0).Err()
 }
 
-// GetPathTree loads and decompresses the PathTree from vkfs:tree.
-// Returns an empty (but non-nil) tree if the key does not exist, so `vkfs-admin init` can bootstrap.
+// GetPathTree loads and decompresses the PathTree from agentfs:tree.
+// Returns an empty (but non-nil) tree if the key does not exist, so `agentfs-admin init` can bootstrap.
 func (a *RedisAdapter) GetPathTree(ctx context.Context) (vfs.PathTree, error) {
 	data, err := a.rc.Get(ctx, redisKeyTree).Bytes()
 	if err == redis.Nil {
-		return vfs.PathTree{}, fmt.Errorf("PathTree not found - run vkfs-admin init first")
+		return vfs.PathTree{}, fmt.Errorf("PathTree not found - run agentfs-admin init first")
 	}
 	if err != nil {
 		return vfs.PathTree{}, fmt.Errorf("redis GET tree: %w", err)
@@ -185,8 +185,8 @@ func (a *RedisAdapter) GetPathTree(ctx context.Context) (vfs.PathTree, error) {
 	return tree, nil
 }
 // UpsertChunks writes chunks in a single pipelined transaction per slug:
-//   HSET vkfs:chunk:<slug>:<idx> text=<…> chunk_index=<…> page_slug=<…> metadata=<json> embedding=<float32 blob>
-//   SADD vkfs:chunks:<slug> <idx>
+//   HSET agentfs:chunk:<slug>:<idx> text=<…> chunk_index=<…> page_slug=<…> metadata=<json> embedding=<float32 blob>
+//   SADD agentfs:chunks:<slug> <idx>
 // Chunks without embeddings are allowed — the indexer back-fills later.
 func (a *RedisAdapter) UpsertChunks(ctx context.Context, chunks []vfs.Chunk) error {
 	if len(chunks) == 0 {

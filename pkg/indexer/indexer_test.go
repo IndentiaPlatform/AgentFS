@@ -16,8 +16,8 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"github.com/ZeroZ-lab/vkfs/pkg/vectorstore"
-	"github.com/ZeroZ-lab/vkfs/pkg/vfs"
+	"gitlab.lvm.local/indentia/agentfs/pkg/vectorstore"
+	"gitlab.lvm.local/indentia/agentfs/pkg/vfs"
 )
 
 func newTestStack(t *testing.T) (*vectorstore.RedisAdapter, *redis.Client) {
@@ -204,7 +204,7 @@ func TestIndexer_DeleteEventsAreAcknowledged(t *testing.T) {
 
 	// Delete currently doesn't push — verify the event is XACK'd (pending length == 0).
 	assert.Eventually(t, func() bool {
-		res, err := rc.XPending(context.Background(), "vkfs:changes", DefaultGroup).Result()
+		res, err := rc.XPending(context.Background(), "agentfs:changes", DefaultGroup).Result()
 		if err != nil {
 			return false
 		}
