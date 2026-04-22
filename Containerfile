@@ -3,7 +3,7 @@
 # Stages:
 #   builder   — compiles the non-FUSE binaries (agentfs, agentfs-admin, agentfs-indexer)
 #   runtime   — slim runtime image with the three non-FUSE binaries
-#   mount     — separate image that adds agentfs-mount (requires fuse3 headers at build time, libfuse3 at runtime)
+#   mount     — separate image that adds agentfs-mount (requires libfuse2 headers at build time, libfuse2 at runtime)
 #
 # Build examples:
 #   docker build --target runtime -t ghcr.io/indentiaplatform/agentfs:latest .
@@ -32,8 +32,11 @@ ENTRYPOINT ["/usr/local/bin/agentfs-indexer"]
 
 # -------- mount-builder (with FUSE) --------
 FROM docker.io/library/golang:${GO_VERSION} AS mount-builder
+# cgofuse v1.6 linkt standaard tegen libfuse2 (fuse.h op top-level path).
+# libfuse3 zou -I/usr/include/fuse3 + -lfuse3 vereisen; houden bij fuse2
+# om consistent te blijven met de runtime libfuse2 image.
 RUN apt-get update && apt-get install -y --no-install-recommends \
-      libfuse3-dev pkg-config \
+      libfuse-dev pkg-config \
     && rm -rf /var/lib/apt/lists/*
 WORKDIR /src
 COPY go.mod go.sum ./
@@ -45,7 +48,7 @@ RUN go build -tags=fuse -trimpath -ldflags='-s -w' -o /out/agentfs-mount ./cmd/a
 # -------- mount runtime --------
 FROM docker.io/library/debian:bookworm-slim AS mount
 RUN apt-get update && apt-get install -y --no-install-recommends \
-      fuse3 libfuse3-3 ca-certificates \
+      fuse libfuse2 ca-certificates \
     && rm -rf /var/lib/apt/lists/*
 COPY --from=mount-builder /out/agentfs-mount /usr/local/bin/agentfs-mount
 # /dev/fuse must be present at runtime; the container needs CAP_SYS_ADMIN.
