@@ -1,0 +1,102 @@
+# =============================================================================
+# AgentFS — GitLab CI/CD Pipeline (ci-standards v1.1.9)
+# =============================================================================
+# Bouwt en pusht twee images naar quay.lvm.local/lvmit/:
+#   - agentfs          — non-FUSE runtime (agentfs, agentfs-admin, agentfs-indexer)
+#                        Gebruikt door base/squad/agentfs-indexer in gitops-htz
+#   - agentfs-mount    — FUSE mount binary (agentfs-mount)
+#                        Gebruikt als init container door base/squad/indentia-orch
+#
+# Beide targets komen uit dezelfde Containerfile via `--target runtime` en
+# `--target mount`. De gitops-update job pint de digests in gitops-htz/base/squad/.
+#
+# Vereiste CI/CD variabelen (indentia group):
+#   QUAY_USERNAME, QUAY_PASSWORD     — Quay robot account
+#   NEXUS_USERNAME, NEXUS_PASSWORD   — Nexus proxy (optioneel maar aanbevolen)
+#   COSIGN_KEY, COSIGN_PASSWORD      — Cosign signing key
+#   GITOPS_TOKEN                     — Project access token (write_repository op gitops-htz)
+#   ROOT_CA                          — lvm-DC1-CA root cert PEM (optioneel)
+# =============================================================================
+
+include:
+  - project: 'indentia/ci-standards'
+    ref: 'v1.1.9'
+    file:
+      - '/templates/workflow.yml'
+      - '/templates/stack-container.yml'
+      - '/templates/supply-chain.yml'
+      - '/templates/gitops-update.yml'
+
+variables:
+  CONTAINERFILE: "Containerfile"
+
+# --- Lint ----------------------------------------------------------------
+
+lint:secrets:
+  extends: .gitleaks_scan
+  allow_failure: true
+  tags:
+    - lint
+
+# --- Container -----------------------------------------------------------
+# Twee builds uit dezelfde Containerfile, elk met een eigen --target en
+# image-naam. `.container_build` expandeert BUILD_ARGS unquoted, dus
+# "--target runtime" wordt als twee losse args aan `buildah bud` doorgegeven.
+
+container:agentfs:
+  extends: .container_build
+  variables:
+    IMAGE_NAME: "agentfs"
+    BUILD_ARGS: "--target runtime"
+  tags:
+    - buildah
+
+container:agentfs-mount:
+  extends: .container_build
+  variables:
+    IMAGE_NAME: "agentfs-mount"
+    BUILD_ARGS: "--target mount"
+  tags:
+    - buildah
+
+# --- Supply chain --------------------------------------------------------
+
+trivy-scan:
+  extends: .trivy_scan
+  needs:
+    - container:agentfs
+    - container:agentfs-mount
+  variables:
+    SCAN_IMAGES: >-
+      quay.lvm.local/lvmit/agentfs:${CI_COMMIT_SHORT_SHA}
+      quay.lvm.local/lvmit/agentfs-mount:${CI_COMMIT_SHORT_SHA}
+
+sign-and-attest:
+  extends: .sign_and_attest
+  allow_failure: true
+  needs: [trivy-scan]
+  variables:
+    SIGN_IMAGES: >-
+      quay.lvm.local/lvmit/agentfs:${CI_COMMIT_SHORT_SHA}
+      quay.lvm.local/lvmit/agentfs:latest
+      quay.lvm.local/lvmit/agentfs-mount:${CI_COMMIT_SHORT_SHA}
+      quay.lvm.local/lvmit/agentfs-mount:latest
+
+# --- Deploy --------------------------------------------------------------
+# Schrijft beide image digests naar gitops-htz/base/squad/:
+#   - agentfs       → base/squad/agentfs-indexer/deployment.yaml
+#   - agentfs-mount → base/squad/indentia-orch/deployment.yaml (init container)
+# ArgoCD pikt de commit op en syncrolt alle environments
+# (devtest → https://squad-devtest-indentia-system.apps.indentia-ap.lvm.local).
+
+update-gitops:
+  extends: .gitops_update_digest
+  needs:
+    - job: sign-and-attest
+    - job: container:agentfs
+      artifacts: true
+    - job: container:agentfs-mount
+      artifacts: true
+  variables:
+    GITOPS_COMPONENT: "squad"
+    IMAGE_NAMES: "agentfs agentfs-mount"

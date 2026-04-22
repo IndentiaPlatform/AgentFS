@@ -1,0 +1,19 @@
+title = "AgentFS gitleaks config"
+
+[extend]
+useDefault = true
+
+[allowlist]
+description = "Repo-wide allowlist"
+paths = [
+  '''go\.sum''',
+  '''vendor/''',
+  '''dump\.rdb''',
+  '''tests/fixtures/''',
+  '''examples/''',
+]
+regexes = [
+  # Example / placeholder values in config.example.yaml and docs
+  '''example\.com''',
+  '''<[A-Z_]+>''',
+]
