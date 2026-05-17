@@ -20,7 +20,7 @@
 
 include:
   - project: 'indentia/ci-standards'
-    ref: 'v1.1.9'
+    ref: 'v1.2.0'
     file:
       - '/templates/workflow.yml'
       - '/templates/stack-container.yml'
