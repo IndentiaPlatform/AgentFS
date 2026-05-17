@@ -3,7 +3,7 @@ module github.com/IndentiaPlatform/AgentFS
 go 1.25.0
 
 require (
-	github.com/alicebob/miniredis/v2 v2.37.0
+	github.com/alicebob/miniredis/v2 v2.38.0
 	github.com/mark3labs/mcp-go v0.48.0
 	github.com/milvus-io/milvus-sdk-go/v2 v2.4.2
 	github.com/redis/go-redis/v9 v9.18.0
