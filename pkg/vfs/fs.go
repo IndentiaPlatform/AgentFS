@@ -149,7 +149,34 @@ func (fs *VirtualFS) Init(ctx context.Context) error {
 	// Load PathTree from vector database (one network call)
 	tree, err := fs.vectorStore.GetPathTree(ctx)
 	if err != nil {
-		return fmt.Errorf("failed to load PathTree: %w", err)
+		// Auto-initialize an empty root PathTree when the keyspace is fresh.
+		// Per-project AgentFS keyspaces (agentfs:<project>:) start empty, so the
+		// first mount must create the root rather than fatally requiring a
+		// separate `agentfs-admin init`. Idempotent: only triggers on the
+		// "not found" path (typ none); an existing tree is loaded as-is, never
+		// reset. Concurrent first-mounts converge — UpsertPathTree just re-writes
+		// the same single root node.
+		if strings.Contains(err.Error(), "PathTree not found") {
+			tree = PathTree{
+				Nodes: map[string]VirtualNode{
+					"/": {
+						Path:      "/",
+						Name:      "/",
+						IsDir:     true,
+						ModTime:   time.Now(),
+						VisibleTo: []string{"*"},
+						Metadata:  make(map[string]string),
+					},
+				},
+				Version:  "1.0",
+				Metadata: map[string]string{"created_at": time.Now().Format(time.RFC3339)},
+			}
+			if uerr := fs.vectorStore.UpsertPathTree(ctx, tree); uerr != nil {
+				return fmt.Errorf("auto-init empty PathTree: %w", uerr)
+			}
+		} else {
+			return fmt.Errorf("failed to load PathTree: %w", err)
+		}
 	}
 
 	fs.tree = tree
