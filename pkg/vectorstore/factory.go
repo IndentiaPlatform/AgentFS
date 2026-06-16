@@ -54,6 +54,7 @@ func NewFromConfig(cfg *config.Config, dimension int) (vfs.VectorStore, error) {
 			Addr:      cfg.VectorStore.Redis.Addr,
 			Password:  cfg.VectorStore.Redis.Password,
 			DB:        cfg.VectorStore.Redis.DB,
+			Tenant:    cfg.VectorStore.Redis.Tenant,
 			Dimension: dimension,
 		})
 		if err != nil {
