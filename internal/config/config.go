@@ -288,6 +288,7 @@ func interpolateEnvVars(cfg *Config) {
 
 	cfg.VectorStore.Redis.Addr = expandEnv(cfg.VectorStore.Redis.Addr)
 	cfg.VectorStore.Redis.Password = expandEnv(cfg.VectorStore.Redis.Password)
+	cfg.VectorStore.Redis.Tenant = expandEnv(cfg.VectorStore.Redis.Tenant)
 
 	cfg.FUSE.Mountpoint = expandEnv(cfg.FUSE.Mountpoint)
 	cfg.Indexer.CortexURL = expandEnv(cfg.Indexer.CortexURL)
