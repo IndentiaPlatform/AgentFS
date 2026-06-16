@@ -34,6 +34,10 @@ type Config struct {
 			Addr     string `yaml:"addr"`     // e.g. "localhost:6379"
 			Password string `yaml:"password"` // optional
 			DB       int    `yaml:"db"`       // logical DB
+			// Tenant isolates keys on a shared Redis: keys become
+			// "agentfs:<tenant>:...". Empty → single-tenant "agentfs:...".
+			// Used for per-project workspace isolation (one project = one tenant).
+			Tenant string `yaml:"tenant"`
 		} `yaml:"redis"`
 	} `yaml:"vectorstore"`
 
