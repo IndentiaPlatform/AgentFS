@@ -32,17 +32,19 @@ const DefaultGroup = "agentfs-cortex-indexer"
 
 // Config tunes the Indexer.
 type Config struct {
-	Redis         *redis.Client // required
-	CortexURL     string        // e.g. "http://localhost:7337"
-	CortexAPIKey  string        // passed as X-API-Key header
-	SpaceID       string        // Cortex knowledge-space to push into
-	Group         string        // consumer group name (default DefaultGroup)
-	Consumer      string        // consumer name (default hostname + pid)
-	Debounce      time.Duration // coalesce window per slug (default 2s)
-	BlockRead     time.Duration // XREADGROUP block (default 5s)
-	HTTPClient    *http.Client  // optional — defaults to 30s timeout
-	ChangesStream string        // default "agentfs:changes"
-	FileKeyPrefix string        // default "agentfs:file:"
+	Redis           *redis.Client // required
+	CortexURL       string        // e.g. "http://localhost:7337"
+	CortexAPIKey    string        // passed as Authorization: Bearer header
+	SpaceID         string        // Cortex knowledge-space to push into
+	Group           string        // consumer group name (default DefaultGroup)
+	Consumer        string        // consumer name (default hostname + pid)
+	Debounce        time.Duration // coalesce window per slug (default 2s)
+	BlockRead       time.Duration // XREADGROUP block (default 5s)
+	HTTPClient      *http.Client  // optional — defaults to 30s timeout
+	ChangesStream   string        // default "agentfs:changes"
+	FileKeyPrefix   string        // default "agentfs:file:"
+	ChunksSetPrefix string        // default "agentfs:chunks:"
+	ChunkKeyPrefix  string        // default "agentfs:chunk:"
 }
 
 // Indexer pulls events off the stream and pushes them to Cortex.
@@ -93,6 +95,12 @@ func New(cfg Config) (*Indexer, error) {
 	}
 	if cfg.FileKeyPrefix == "" {
 		cfg.FileKeyPrefix = "agentfs:file:"
+	}
+	if cfg.ChunksSetPrefix == "" {
+		cfg.ChunksSetPrefix = "agentfs:chunks:"
+	}
+	if cfg.ChunkKeyPrefix == "" {
+		cfg.ChunkKeyPrefix = "agentfs:chunk:"
 	}
 	return &Indexer{cfg: cfg, pending: make(map[string]*pendingChange)}, nil
 }
@@ -253,7 +261,7 @@ func (ix *Indexer) push(ctx context.Context, pc *pendingChange) error {
 	}
 	req.Header.Set("Content-Type", "application/json")
 	if ix.cfg.CortexAPIKey != "" {
-		req.Header.Set("X-API-Key", ix.cfg.CortexAPIKey)
+		req.Header.Set("Authorization", "Bearer "+ix.cfg.CortexAPIKey)
 	}
 
 	resp, err := ix.cfg.HTTPClient.Do(req)
@@ -291,7 +299,7 @@ func (ix *Indexer) fetchContent(ctx context.Context, slug string) ([]byte, error
 }
 
 func (ix *Indexer) reassembleChunks(ctx context.Context, slug string) ([]byte, error) {
-	chunksSetKey := "agentfs:chunks:" + slug
+	chunksSetKey := ix.cfg.ChunksSetPrefix + slug
 	idxs, err := ix.cfg.Redis.SMembers(ctx, chunksSetKey).Result()
 	if err != nil {
 		return nil, err
@@ -303,7 +311,7 @@ func (ix *Indexer) reassembleChunks(ctx context.Context, slug string) ([]byte, e
 	pipe := ix.cfg.Redis.Pipeline()
 	cmds := make([]*redis.StringCmd, 0, len(idxs))
 	for _, i := range idxs {
-		k := fmt.Sprintf("agentfs:chunk:%s:%s", slug, i)
+		k := fmt.Sprintf("%s%s:%s", ix.cfg.ChunkKeyPrefix, slug, i)
 		cmds = append(cmds, pipe.HGet(ctx, k, "text"))
 	}
 	if _, err := pipe.Exec(ctx); err != nil && !errors.Is(err, redis.Nil) {

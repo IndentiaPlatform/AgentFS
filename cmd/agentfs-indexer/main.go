@@ -10,6 +10,7 @@ import (
 	"log"
 	"os"
 	"os/signal"
+	"strings"
 	"syscall"
 	"time"
 
@@ -36,7 +37,6 @@ func main() {
 	if cfg.Indexer.CortexURL == "" || cfg.Indexer.SpaceID == "" {
 		log.Fatalf("indexer.cortex_url and indexer.space_id are required in config")
 	}
-
 	rc := redis.NewClient(&redis.Options{
 		Addr:     cfg.VectorStore.Redis.Addr,
 		Password: cfg.VectorStore.Redis.Password,
@@ -49,17 +49,6 @@ func main() {
 		debounce = 2 * time.Second
 	}
 
-	ix, err := indexer.New(indexer.Config{
-		Redis:        rc,
-		CortexURL:    cfg.Indexer.CortexURL,
-		CortexAPIKey: cfg.Indexer.CortexAPIKey,
-		SpaceID:      cfg.Indexer.SpaceID,
-		Debounce:     debounce,
-	})
-	if err != nil {
-		log.Fatalf("indexer: %v", err)
-	}
-
 	ctx, cancel := context.WithCancel(context.Background())
 	sig := make(chan os.Signal, 1)
 	signal.Notify(sig, syscall.SIGINT, syscall.SIGTERM)
@@ -69,9 +58,37 @@ func main() {
 		cancel()
 	}()
 
-	log.Printf("indexer started: stream=agentfs:changes → %s (space=%s)", cfg.Indexer.CortexURL, cfg.Indexer.SpaceID)
-	if err := ix.Run(ctx); err != nil && err != context.Canceled {
+	tenants := tenantsFromEnvOrConfig(os.Getenv("AGENTFS_REDIS_TENANTS"), cfg.VectorStore.Redis.Tenant)
+	errCh := make(chan error, len(tenants))
+	for _, tenant := range tenants {
+		tenant := tenant
+		keyPrefix := redisKeyPrefix(tenant)
+		ix, err := indexer.New(indexer.Config{
+			Redis:           rc,
+			CortexURL:       cfg.Indexer.CortexURL,
+			CortexAPIKey:    cfg.Indexer.CortexAPIKey,
+			SpaceID:         cfg.Indexer.SpaceID,
+			Debounce:        debounce,
+			ChangesStream:   keyPrefix + "changes",
+			FileKeyPrefix:   keyPrefix + "file:",
+			ChunksSetPrefix: keyPrefix + "chunks:",
+			ChunkKeyPrefix:  keyPrefix + "chunk:",
+		})
+		if err != nil {
+			log.Fatalf("indexer tenant %q: %v", tenant, err)
+		}
+		go func() {
+			log.Printf("indexer started: tenant=%q stream=%schanges → %s (space=%s)", tenant, keyPrefix, cfg.Indexer.CortexURL, cfg.Indexer.SpaceID)
+			if err := ix.Run(ctx); err != nil && err != context.Canceled {
+				errCh <- err
+			}
+		}()
+	}
+
+	select {
+	case err := <-errCh:
 		log.Fatalf("indexer run: %v", err)
+	case <-ctx.Done():
 	}
 }
 
@@ -80,4 +97,32 @@ func loadCfg(p string) (*config.Config, error) {
 		return config.Load(p)
 	}
 	return config.LoadDefault()
+}
+
+func redisKeyPrefix(tenant string) string {
+	tenant = strings.Trim(strings.TrimSpace(tenant), ":")
+	if tenant == "" {
+		return "agentfs:"
+	}
+	return "agentfs:" + tenant + ":"
+}
+
+func tenantsFromEnvOrConfig(raw string, configured string) []string {
+	if strings.TrimSpace(raw) == "" {
+		return []string{strings.Trim(strings.TrimSpace(configured), ":")}
+	}
+	seen := make(map[string]struct{})
+	out := make([]string, 0)
+	for _, part := range strings.Split(raw, ",") {
+		tenant := strings.Trim(strings.TrimSpace(part), ":")
+		if _, ok := seen[tenant]; ok {
+			continue
+		}
+		seen[tenant] = struct{}{}
+		out = append(out, tenant)
+	}
+	if len(out) == 0 {
+		return []string{strings.Trim(strings.TrimSpace(configured), ":")}
+	}
+	return out
 }

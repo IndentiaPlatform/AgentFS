@@ -22,6 +22,11 @@ import (
 
 func newTestStack(t *testing.T) (*vectorstore.RedisAdapter, *redis.Client) {
 	t.Helper()
+	return newTenantTestStack(t, "")
+}
+
+func newTenantTestStack(t *testing.T, tenant string) (*vectorstore.RedisAdapter, *redis.Client) {
+	t.Helper()
 	mr := miniredis.RunT(t)
 	rc := redis.NewClient(&redis.Options{Addr: mr.Addr()})
 	t.Cleanup(func() { _ = rc.Close() })
@@ -31,16 +36,25 @@ func newTestStack(t *testing.T) (*vectorstore.RedisAdapter, *redis.Client) {
 		Dimension:      4,
 		DisableFTIndex: true,
 		Timeout:        2 * time.Second,
+		Tenant:         tenant,
 	})
 	require.NoError(t, err)
 	t.Cleanup(func() { _ = store.Close() })
 	return store, rc
 }
 
+func redisKeyPrefix(tenant string) string {
+	if tenant == "" {
+		return "agentfs:"
+	}
+	return "agentfs:" + tenant + ":"
+}
+
 type cortexMock struct {
 	t         *testing.T
 	server    *httptest.Server
 	received  []map[string]interface{}
+	auth      []string
 	mu        sync.Mutex
 	failFirst atomic.Int32
 	status    int
@@ -59,6 +73,7 @@ func newCortexMock(t *testing.T) *cortexMock {
 		_ = json.Unmarshal(body, &p)
 		m.mu.Lock()
 		m.received = append(m.received, p)
+		m.auth = append(m.auth, r.Header.Get("Authorization"))
 		m.mu.Unlock()
 		w.WriteHeader(m.status)
 		if _, err := w.Write([]byte(`{"ok":true}`)); err != nil {
@@ -69,12 +84,52 @@ func newCortexMock(t *testing.T) *cortexMock {
 	return m
 }
 
+func (m *cortexMock) authHeaders() []string {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	out := make([]string, len(m.auth))
+	copy(out, m.auth)
+	return out
+}
+
 func (m *cortexMock) calls() []map[string]interface{} {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	out := make([]map[string]interface{}, len(m.received))
 	copy(out, m.received)
 	return out
+}
+
+func TestIndexer_SendsCortexAPIKeyAsBearerAuth(t *testing.T) {
+	store, rc := newTestStack(t)
+	mock := newCortexMock(t)
+
+	ix, err := New(Config{
+		Redis:        rc,
+		CortexURL:    mock.server.URL,
+		CortexAPIKey: "secret",
+		SpaceID:      "test",
+		Debounce:     60 * time.Millisecond,
+		BlockRead:    30 * time.Millisecond,
+	})
+	require.NoError(t, err)
+
+	ctx, cancel := context.WithCancel(context.Background())
+	t.Cleanup(cancel)
+	go func() { _ = ix.Run(ctx) }()
+
+	require.NoError(t, store.UpsertFile(ctx, vfs.FileRecord{
+		Slug:    "/auth.md",
+		Type:    vfs.NodeTypeFile,
+		Content: []byte("auth"),
+		Size:    4,
+	}))
+	require.NoError(t, store.PublishChange(ctx, vfs.ChangeEvent{Op: "write", Slug: "/auth.md"}))
+
+	assert.Eventually(t, func() bool {
+		headers := mock.authHeaders()
+		return len(headers) == 1 && headers[0] == "Bearer secret"
+	}, 3*time.Second, 50*time.Millisecond)
 }
 
 func TestIndexer_DebouncesRapidWrites(t *testing.T) {
@@ -157,6 +212,49 @@ func TestIndexer_ReassemblesChunks(t *testing.T) {
 
 	call := mock.calls()[0]
 	assert.Equal(t, "Hello World", call["content"])
+}
+
+func TestIndexer_UsesTenantScopedRedisKeys(t *testing.T) {
+	const tenant = "devtest-indentia-system"
+	store, rc := newTenantTestStack(t, tenant)
+	mock := newCortexMock(t)
+	prefix := redisKeyPrefix(tenant)
+
+	ctx := context.Background()
+	require.NoError(t, store.UpsertFile(ctx, vfs.FileRecord{
+		Slug: "/tenant.md",
+		Type: vfs.NodeTypeFile,
+		Size: 21,
+	}))
+	require.NoError(t, store.UpsertChunks(ctx, []vfs.Chunk{
+		{ID: "a", PageSlug: "/tenant.md", ChunkIndex: 0, Text: "tenant scoped "},
+		{ID: "b", PageSlug: "/tenant.md", ChunkIndex: 1, Text: "content"},
+	}))
+	require.NoError(t, store.PublishChange(ctx, vfs.ChangeEvent{
+		Op: "write", Slug: "/tenant.md",
+	}))
+
+	ix, err := New(Config{
+		Redis:           rc,
+		CortexURL:       mock.server.URL,
+		SpaceID:         "test",
+		Debounce:        60 * time.Millisecond,
+		BlockRead:       30 * time.Millisecond,
+		ChangesStream:   prefix + "changes",
+		FileKeyPrefix:   prefix + "file:",
+		ChunksSetPrefix: prefix + "chunks:",
+		ChunkKeyPrefix:  prefix + "chunk:",
+	})
+	require.NoError(t, err)
+
+	runCtx, cancel := context.WithCancel(context.Background())
+	t.Cleanup(cancel)
+	go func() { _ = ix.Run(runCtx) }()
+
+	assert.Eventually(t, func() bool {
+		return len(mock.calls()) == 1
+	}, 3*time.Second, 50*time.Millisecond)
+	assert.Equal(t, "tenant scoped content", mock.calls()[0]["content"])
 }
 
 func TestIndexer_EmptyFileSkipped(t *testing.T) {
