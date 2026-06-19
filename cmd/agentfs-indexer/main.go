@@ -64,15 +64,16 @@ func main() {
 		tenant := tenant
 		keyPrefix := redisKeyPrefix(tenant)
 		ix, err := indexer.New(indexer.Config{
-			Redis:           rc,
-			CortexURL:       cfg.Indexer.CortexURL,
-			CortexAPIKey:    cfg.Indexer.CortexAPIKey,
-			SpaceID:         cfg.Indexer.SpaceID,
-			Debounce:        debounce,
-			ChangesStream:   keyPrefix + "changes",
-			FileKeyPrefix:   keyPrefix + "file:",
-			ChunksSetPrefix: keyPrefix + "chunks:",
-			ChunkKeyPrefix:  keyPrefix + "chunk:",
+			Redis:            rc,
+			CortexURL:        cfg.Indexer.CortexURL,
+			CortexAPIKey:     cfg.Indexer.CortexAPIKey,
+			CortexAPIKeyFile: cfg.Indexer.CortexAPIKeyFile,
+			SpaceID:          cfg.Indexer.SpaceID,
+			Debounce:         debounce,
+			ChangesStream:    keyPrefix + "changes",
+			FileKeyPrefix:    keyPrefix + "file:",
+			ChunksSetPrefix:  keyPrefix + "chunks:",
+			ChunkKeyPrefix:   keyPrefix + "chunk:",
 		})
 		if err != nil {
 			log.Fatalf("indexer tenant %q: %v", tenant, err)

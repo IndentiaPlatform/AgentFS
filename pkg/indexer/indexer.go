@@ -17,8 +17,10 @@ import (
 	"io"
 	"log"
 	"net/http"
+	"os"
 	"sort"
 	"strconv"
+	"strings"
 	"sync"
 	"time"
 
@@ -32,19 +34,20 @@ const DefaultGroup = "agentfs-cortex-indexer"
 
 // Config tunes the Indexer.
 type Config struct {
-	Redis           *redis.Client // required
-	CortexURL       string        // e.g. "http://localhost:7337"
-	CortexAPIKey    string        // passed as Authorization: Bearer header
-	SpaceID         string        // Cortex knowledge-space to push into
-	Group           string        // consumer group name (default DefaultGroup)
-	Consumer        string        // consumer name (default hostname + pid)
-	Debounce        time.Duration // coalesce window per slug (default 2s)
-	BlockRead       time.Duration // XREADGROUP block (default 5s)
-	HTTPClient      *http.Client  // optional — defaults to 30s timeout
-	ChangesStream   string        // default "agentfs:changes"
-	FileKeyPrefix   string        // default "agentfs:file:"
-	ChunksSetPrefix string        // default "agentfs:chunks:"
-	ChunkKeyPrefix  string        // default "agentfs:chunk:"
+	Redis            *redis.Client // required
+	CortexURL        string        // e.g. "http://localhost:7337"
+	CortexAPIKey     string        // passed as Authorization: Bearer header
+	CortexAPIKeyFile string        // optional file containing a Bearer token; wins over CortexAPIKey
+	SpaceID          string        // Cortex knowledge-space to push into
+	Group            string        // consumer group name (default DefaultGroup)
+	Consumer         string        // consumer name (default hostname + pid)
+	Debounce         time.Duration // coalesce window per slug (default 2s)
+	BlockRead        time.Duration // XREADGROUP block (default 5s)
+	HTTPClient       *http.Client  // optional — defaults to 30s timeout
+	ChangesStream    string        // default "agentfs:changes"
+	FileKeyPrefix    string        // default "agentfs:file:"
+	ChunksSetPrefix  string        // default "agentfs:chunks:"
+	ChunkKeyPrefix   string        // default "agentfs:chunk:"
 }
 
 // Indexer pulls events off the stream and pushes them to Cortex.
@@ -260,8 +263,8 @@ func (ix *Indexer) push(ctx context.Context, pc *pendingChange) error {
 		return err
 	}
 	req.Header.Set("Content-Type", "application/json")
-	if ix.cfg.CortexAPIKey != "" {
-		req.Header.Set("Authorization", "Bearer "+ix.cfg.CortexAPIKey)
+	if token := ix.cortexBearerToken(); token != "" {
+		req.Header.Set("Authorization", "Bearer "+token)
 	}
 
 	resp, err := ix.cfg.HTTPClient.Do(req)
@@ -279,6 +282,18 @@ func (ix *Indexer) push(ctx context.Context, pc *pendingChange) error {
 		return nil
 	}
 	return nil
+}
+
+func (ix *Indexer) cortexBearerToken() string {
+	if ix.cfg.CortexAPIKeyFile != "" {
+		raw, err := os.ReadFile(ix.cfg.CortexAPIKeyFile)
+		if err == nil {
+			if token := strings.TrimSpace(string(raw)); token != "" {
+				return token
+			}
+		}
+	}
+	return strings.TrimSpace(ix.cfg.CortexAPIKey)
 }
 
 // fetchContent reads the file hash from Redis. Prefers the raw "content" blob

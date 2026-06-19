@@ -114,10 +114,11 @@ type Config struct {
 	} `yaml:"trigrep"`
 
 	Indexer struct {
-		CortexURL    string `yaml:"cortex_url"`
-		CortexAPIKey string `yaml:"cortex_api_key"`
-		SpaceID      string `yaml:"space_id"`
-		DebounceMS   int    `yaml:"debounce_ms"`
+		CortexURL        string `yaml:"cortex_url"`
+		CortexAPIKey     string `yaml:"cortex_api_key"`
+		CortexAPIKeyFile string `yaml:"cortex_api_key_file"`
+		SpaceID          string `yaml:"space_id"`
+		DebounceMS       int    `yaml:"debounce_ms"`
 	} `yaml:"indexer"`
 }
 
@@ -293,6 +294,7 @@ func interpolateEnvVars(cfg *Config) {
 	cfg.FUSE.Mountpoint = expandEnv(cfg.FUSE.Mountpoint)
 	cfg.Indexer.CortexURL = expandEnv(cfg.Indexer.CortexURL)
 	cfg.Indexer.CortexAPIKey = expandEnv(cfg.Indexer.CortexAPIKey)
+	cfg.Indexer.CortexAPIKeyFile = expandEnv(cfg.Indexer.CortexAPIKeyFile)
 	cfg.Indexer.SpaceID = expandEnv(cfg.Indexer.SpaceID)
 
 	// Embedding

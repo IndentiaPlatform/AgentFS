@@ -6,6 +6,8 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"os"
+	"path/filepath"
 	"sync"
 	"sync/atomic"
 	"testing"
@@ -129,6 +131,41 @@ func TestIndexer_SendsCortexAPIKeyAsBearerAuth(t *testing.T) {
 	assert.Eventually(t, func() bool {
 		headers := mock.authHeaders()
 		return len(headers) == 1 && headers[0] == "Bearer secret"
+	}, 3*time.Second, 50*time.Millisecond)
+}
+
+func TestIndexer_PrefersCortexAPIKeyFileAsBearerAuth(t *testing.T) {
+	store, rc := newTestStack(t)
+	mock := newCortexMock(t)
+	tokenFile := filepath.Join(t.TempDir(), "cortex-token")
+	require.NoError(t, os.WriteFile(tokenFile, []byte("delegated-token\n"), 0o600))
+
+	ix, err := New(Config{
+		Redis:            rc,
+		CortexURL:        mock.server.URL,
+		CortexAPIKey:     "static-secret",
+		CortexAPIKeyFile: tokenFile,
+		SpaceID:          "test",
+		Debounce:         60 * time.Millisecond,
+		BlockRead:        30 * time.Millisecond,
+	})
+	require.NoError(t, err)
+
+	ctx, cancel := context.WithCancel(context.Background())
+	t.Cleanup(cancel)
+	go func() { _ = ix.Run(ctx) }()
+
+	require.NoError(t, store.UpsertFile(ctx, vfs.FileRecord{
+		Slug:    "/delegated.md",
+		Type:    vfs.NodeTypeFile,
+		Content: []byte("auth"),
+		Size:    4,
+	}))
+	require.NoError(t, store.PublishChange(ctx, vfs.ChangeEvent{Op: "write", Slug: "/delegated.md"}))
+
+	assert.Eventually(t, func() bool {
+		headers := mock.authHeaders()
+		return len(headers) == 1 && headers[0] == "Bearer delegated-token"
 	}, 3*time.Second, 50*time.Millisecond)
 }
 
